@@ -1,10 +1,17 @@
 import {
+  type Bounds,
+  type CC_TYPE,
   type CommonNodeData,
+  type CommonNodeModel,
+  type DC_TYPE,
+  type DEFAULTS_TYPE,
   type DiagramData,
   type EdgeData,
   type KnownNodeType,
   type NodeData,
+  type Point,
   type VHostNodeData,
+  type X_POS_TYPE,
 } from "./types";
 
 const PALETTE: string[] = [
@@ -30,18 +37,18 @@ const PALETTE: string[] = [
   "#64748b",
 ];
 const FILL_OP = "1a";
-const DEFAULTS: Record<string, any> = {
-  publisher: { label: "Publisher", sub: "", w: 140, h: 58, color: "#4f46e5" },
-  exchange: { label: "Exchange", sub: "", w: 180, h: 85, color: "#d97706" },
-  queue: { label: "", sub: "", w: 350, h: 50, color: "#d97706" },
-  consumer: { label: "Consumer", sub: "", w: 165, h: 58, color: "#15803d" },
-  message: { label: "Message", sub: "", w: 150, h: 60, color: "#db2777" },
-  binding: { label: "#", sub: "", w: 110, h: 36, color: "#475569" },
-  separator: { label: "", sub: "", w: 12, h: 260, color: "#64748b" },
-  dlq: { label: "", sub: "", w: 350, h: 50, color: "#dc2626" },
-  vhost: { label: "vhost", sub: "", w: 600, h: 400, color: "#64748b" },
+const DEFAULTS: DEFAULTS_TYPE = {
+  publisher: { label: "Publisher", w: 140, h: 58, color: "#4f46e5" },
+  exchange: { label: "Exchange", w: 180, h: 85, color: "#d97706" },
+  queue: { label: "", w: 350, h: 50, color: "#d97706" },
+  consumer: { label: "Consumer", w: 165, h: 58, color: "#15803d" },
+  message: { label: "Message", w: 150, h: 60, color: "#db2777" },
+  binding: { label: "#", w: 110, h: 36, color: "#475569" },
+  separator: { label: "", w: 12, h: 260, color: "#64748b" },
+  dlq: { label: "", w: 350, h: 50, color: "#dc2626" },
+  vhost: { label: "vhost", w: 600, h: 400, color: "#64748b" },
 };
-const X_POS: Record<string, number> = {
+const X_POS: X_POS_TYPE = {
   msg: -253,
   pub: 50,
   ex: 325,
@@ -49,7 +56,7 @@ const X_POS: Record<string, number> = {
   q: 995,
   con: 1500,
 };
-const DC: Record<string, string> = {
+const DC: DC_TYPE = {
   iam: "#4f46e5",
   system: "#0891b2",
   policy: "#dc2626",
@@ -59,7 +66,7 @@ const DC: Record<string, string> = {
   warehouse: "#0369a1",
   dispensing: "#db2777",
 };
-const CC: Record<string, string> = {
+const CC: CC_TYPE = {
   audit: "#15803d",
   notification: "#7c3aed",
   reporting: "#0d9488",
@@ -69,9 +76,10 @@ const CC: Record<string, string> = {
   integration: "#94a3b8",
 };
 
-export class NodeModel {
-  public id: string | number;
-  public type: string;
+// ── 1. Core Domain Models ──
+export class NodeModel<T extends KnownNodeType | "vhost" = KnownNodeType> {
+  public type: T;
+  public id: string;
   public x: number;
   public y: number;
   public w: number;
@@ -80,12 +88,12 @@ export class NodeModel {
   public subLabel?: string;
   public color?: string;
   public rotation: number;
-  public vhostId: string | number | null;
+  public vhostId: string | null;
   public dragOffset?: { x: number; y: number };
 
-  constructor(data: NodeData) {
+  constructor(data: NodeData<T>) {
     this.id = data.id;
-    this.type = data.type;
+    this.type = data.type as T;
     this.x = data.x;
     this.y = data.y;
     this.w = data.w || 0;
@@ -96,10 +104,24 @@ export class NodeModel {
     this.rotation = data.rotate || data.rotation || 0;
     this.vhostId = data.vhostId !== undefined ? data.vhostId : null;
   }
-  public getCenter() {
+  public getCenter(): Point {
     return { x: this.x + this.w / 2, y: this.y + this.h / 2 };
   }
-  public serialize() {
+
+  public getBounds(): Bounds {
+    return { x: this.x, y: this.y, w: this.w, h: this.h };
+  }
+
+  public containsPoint(px: number, py: number): boolean {
+    return (
+      px >= this.x &&
+      px <= this.x + this.w &&
+      py >= this.y &&
+      py <= this.y + this.h
+    );
+  }
+
+  public serialize(): CommonNodeData {
     return {
       id: this.id,
       type: this.type,
@@ -115,40 +137,44 @@ export class NodeModel {
     };
   }
 }
-export class VHostNodeModel extends NodeModel {
-  constructor(data: VHostNodeData) {
+
+export class VHostNodeModel extends NodeModel<"vhost"> {
+  constructor(data: CommonNodeData<"vhost">) {
     super(data);
-    this.type = "vhost";
   }
 }
+
 export class EdgeModel {
   public id: string;
-  public sourceId: string;
-  public targetId: string;
-  public controlPoints: { x: number; y: number }[];
+  public src: string;
+  public tgt: string;
+  public controlPoints: Point[];
+
   constructor(data: EdgeData) {
     this.id = data.id;
-    this.sourceId = (data as any).src || data.src;
-    this.targetId = (data as any).tgt || data.tgt;
-    this.controlPoints = (data as any).cps || data.controlPoints || [];
+    this.src = data.src;
+    this.tgt = data.tgt;
+    this.controlPoints = data.controlPoints || [];
   }
   serialize() {
     return {
       id: this.id,
-      src: this.sourceId,
-      tgt: this.targetId,
+      src: this.src,
+      tgt: this.tgt,
       cps: this.controlPoints,
     };
   }
 }
+
 export class NodeFactory {
-  static create(data: CommonNodeData) {
+  static create(data: CommonNodeData): CommonNodeModel {
     return data.type === "vhost"
       ? new VHostNodeModel(data as VHostNodeData)
       : new NodeModel(data);
   }
 }
 
+// ── Observer Pattern ──
 export class EventEmitter {
   public listeners: { [event: string]: Function[] } = {};
   on(event: string, cb: Function) {
@@ -164,16 +190,20 @@ export class EventEmitter {
   }
 }
 
+// ── Command Pattern ──
 export class Command {
   execute() {}
   undo() {}
 }
+
 export class AddNodeCmd extends Command {
-  constructor(
-    public state: any,
-    public node: any,
-  ) {
+  public state: DiagramState;
+  public node: CommonNodeModel;
+
+  constructor(state: DiagramState, node: CommonNodeModel) {
     super();
+    this.state = state;
+    this.node = node;
   }
   execute() {
     this.state.addNode(this.node);
@@ -183,21 +213,30 @@ export class AddNodeCmd extends Command {
   }
 }
 export class RemoveNodeCmd extends Command {
-  public node: any;
-  public edges: any[];
-  constructor(
-    public state: any,
-    public nodeId: string,
-  ) {
+  public node: CommonNodeModel;
+  public edges: EdgeModel[];
+  public state: DiagramState;
+  public nodeId: string;
+
+  constructor(state: DiagramState, nodeId: string) {
     super();
+    this.state = state;
+    this.nodeId = nodeId;
+
     this.node = state.getNode(nodeId);
     this.edges = state
       .getEdges()
-      .filter((e: any) => e.sourceId === nodeId || e.targetId === nodeId)
+      .filter((e: any) => e.src === nodeId || e.tgt === nodeId)
       .map((e: any) => e.serialize());
   }
   execute() {
     this.edges.forEach((e: any) => this.state.removeEdge(e.id));
+    if (this.node && this.node.type === "vhost")
+      this.state.getNodes().forEach((n) => {
+        if (n.vhostId === this.nodeId) {
+          this.state.updateNode(n.id as string, { vhostId: null });
+        }
+      });
     this.state.removeNode(this.nodeId);
   }
   undo() {
@@ -206,13 +245,22 @@ export class RemoveNodeCmd extends Command {
   }
 }
 export class UpdateNodeCmd extends Command {
+  public state: DiagramState;
+  public nodeId: string;
+  public oldData: Partial<NodeData>;
+  public newData: Partial<NodeData>;
+
   constructor(
-    public state: any,
-    public nodeId: string,
-    public oldData: any,
-    public newData: any,
+    state: DiagramState,
+    nodeId: string,
+    oldData: Partial<NodeData>,
+    newData: Partial<NodeData>,
   ) {
     super();
+    this.state = state;
+    this.nodeId = nodeId;
+    this.oldData = oldData;
+    this.newData = newData;
   }
   execute() {
     this.state.updateNode(this.nodeId, this.newData);
@@ -222,11 +270,13 @@ export class UpdateNodeCmd extends Command {
   }
 }
 export class AddEdgeCmd extends Command {
-  constructor(
-    public state: any,
-    public edge: any,
-  ) {
+  public state: DiagramState;
+  public edge: EdgeModel;
+
+  constructor(state: DiagramState, edge: EdgeModel) {
     super();
+    this.state = state;
+    this.edge = edge;
   }
   execute() {
     this.state.addEdge(this.edge);
@@ -235,13 +285,16 @@ export class AddEdgeCmd extends Command {
     this.state.removeEdge(this.edge.id);
   }
 }
+
 export class RemoveEdgeCmd extends Command {
-  public edge: any;
-  constructor(
-    public state: any,
-    public edgeId: string,
-  ) {
+  public state: DiagramState;
+  public edgeId: string;
+  public edge: EdgeModel;
+
+  constructor(state: DiagramState, edgeId: EdgeModel["id"]) {
     super();
+    this.state = state;
+    this.edgeId = edgeId;
     this.edge = state.getEdge(edgeId);
   }
   execute() {
@@ -251,9 +304,13 @@ export class RemoveEdgeCmd extends Command {
     if (this.edge) this.state.addEdge(this.edge);
   }
 }
+
 export class BatchCmd extends Command {
-  constructor(public cmds: Command[]) {
+  public cmds: Command[];
+
+  constructor(cmds: Command[]) {
     super();
+    this.cmds = cmds;
   }
   execute() {
     this.cmds.forEach((c) => c.execute());
@@ -263,15 +320,25 @@ export class BatchCmd extends Command {
   }
 }
 
+// ── 2. Core Managers ──
+
 export class DiagramState extends EventEmitter {
-  public nodes = new Map<string, any>();
-  public edges = new Map<string, any>();
-  public uid = 0;
+  public nodes: Map<string, CommonNodeModel>;
+  public edges: Map<string, EdgeModel>;
+  public uid: number = 0;
+
+  constructor() {
+    super();
+    this.nodes = new Map();
+    this.edges = new Map();
+    this.uid = 0;
+  }
+
   generateId(prefix = "n") {
     this.uid++;
     return `${prefix}${this.uid}`;
   }
-  addNode(node: any) {
+  addNode(node: CommonNodeModel) {
     this.nodes.set(node.id, node);
     this.emit("change", { type: "addNode", node });
   }
@@ -279,8 +346,8 @@ export class DiagramState extends EventEmitter {
     this.nodes.delete(id);
     this.emit("change", { type: "removeNode", id });
   }
-  updateNode(id: string, data: any) {
-    const node = this.nodes.get(id);
+  updateNode(id: string, data: Partial<NodeData>) {
+    const node = this.nodes.get(id)!;
     if (node) {
       const oldData = { ...node };
       Object.assign(node, data);
@@ -288,12 +355,12 @@ export class DiagramState extends EventEmitter {
     }
   }
   getNode(id: string) {
-    return this.nodes.get(id); 
+    return this.nodes.get(id)!;
   }
-  getNodes() {
+  getNodes(): CommonNodeModel[] {
     return Array.from(this.nodes.values());
   }
-  addEdge(edge: any) {
+  addEdge(edge: EdgeModel) {
     this.edges.set(edge.id, edge);
     this.emit("change", { type: "addEdge", edge });
   }
@@ -302,9 +369,9 @@ export class DiagramState extends EventEmitter {
     this.emit("change", { type: "removeEdge", id });
   }
   getEdge(id: string) {
-    return this.edges.get(id);
+    return this.edges.get(id)!;
   }
-  getEdges() {
+  getEdges(): EdgeModel[] {
     return Array.from(this.edges.values());
   }
   clear() {
@@ -331,8 +398,16 @@ export class DiagramState extends EventEmitter {
 
 export class HistoryManager extends EventEmitter {
   public stack: Command[] = [];
-  public currentIndex = -1;
-  public isUndoing = false;
+  public currentIndex: number = -1;
+  public isUndoing: boolean = false;
+
+  constructor() {
+    super();
+    this.stack = [];
+    this.currentIndex = -1;
+    this.isUndoing = false;
+  }
+
   execute(cmd: Command) {
     if (!this.isUndoing) {
       this.stack = this.stack.slice(0, this.currentIndex + 1);
@@ -378,14 +453,25 @@ export class HistoryManager extends EventEmitter {
 }
 
 export class Viewport {
-  public scale = 1;
-  public panX = 40;
-  public panY = 40;
+  public canvasEl: HTMLDivElement;
+  public worldEl: HTMLDivElement;
+  public zoomLabelEl: HTMLDivElement;
+  public scale: number = 1;
+  public panX: number = 40;
+  public panY: number = 40;
+
   constructor(
-    public canvasEl: HTMLDivElement,
-    public worldEl: HTMLDivElement,
-    public zoomLabelEl: HTMLDivElement,
-  ) {}
+    canvasEl: HTMLDivElement,
+    worldEl: HTMLDivElement,
+    zoomLabelEl: HTMLDivElement,
+  ) {
+    this.canvasEl = canvasEl;
+    this.worldEl = worldEl;
+    this.zoomLabelEl = zoomLabelEl;
+    this.scale = 1;
+    this.panX = 40;
+    this.panY = 40;
+  }
   screenToWorld(sx: number, sy: number) {
     return {
       x: (sx - this.panX) / this.scale,
@@ -413,7 +499,7 @@ export class Viewport {
     this.worldEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.scale})`;
     this.zoomLabelEl.textContent = Math.round(this.scale * 100) + "%";
   }
-  fitToNodes(nodes: any[]) {
+  fitToNodes(nodes: CommonNodeModel[]) {
     if (!nodes || nodes.length === 0) return;
     let minX = Infinity,
       minY = Infinity,
@@ -425,9 +511,12 @@ export class Viewport {
       maxX = Math.max(maxX, n.x + n.w);
       maxY = Math.max(maxY, n.y + n.h);
     });
-    const pad = 60,
-      cw = this.canvasEl.clientWidth || 1200,
-      ch = this.canvasEl.clientHeight || 700;
+    const pad = 60;
+    const cw = this.canvasEl.clientWidth || 1200;
+    const ch = this.canvasEl.clientHeight || 700;
+    // const contentW = maxX - minX + 120;
+    // const contentH = maxY - minY + 120;
+    // const newScale = Math.min(1, Math.min(cw / contentW, ch / contentH));
     const newScale = Math.min(
       1,
       Math.min(cw / (maxX - minX + pad * 2), ch / (maxY - minY + pad * 2)),
@@ -440,9 +529,17 @@ export class Viewport {
 }
 
 export class SelectionManager extends EventEmitter {
-  public selectedIds = new Set<string>();
-  public keyboardNavId: string | null = null;
-  public lockedPathId: string | null = null;
+  public selectedIds: Set<string>;
+  public keyboardNavId: string | null;
+  public lockedPathId: string | null;
+
+  constructor() {
+    super();
+    this.selectedIds = new Set();
+    this.keyboardNavId = null;
+    this.lockedPathId = null;
+  }
+
   select(id: string, additive = false) {
     if (!additive) this.selectedIds.clear();
     this.selectedIds.add(id);
@@ -473,15 +570,19 @@ export class SelectionManager extends EventEmitter {
 }
 
 export class VHostManager extends EventEmitter {
-  public currentFilter = "all";
-  constructor(public state: DiagramState) {
+  public state: DiagramState;
+  public currentFilter: string;
+
+  constructor(state: DiagramState) {
     super();
+    this.state = state;
+    this.currentFilter = "all";
   }
   setFilter(filterId: string) {
     this.currentFilter = filterId;
     this.emit("change");
   }
-  reassignNode(node: any) {
+  reassignNode(node: CommonNodeModel) {
     if (node.type === "vhost" || node.type === "separator") return;
     const center = new NodeModel(node).getCenter();
     const vhosts = this.state.getNodes().filter((n: any) => n.type === "vhost");
@@ -520,11 +621,11 @@ export class VHostManager extends EventEmitter {
   severCrossVHostEdges(nodeId: string, newVhostId: string) {
     const toRemove: string[] = [];
     this.state.getEdges().forEach((e: any) => {
-      if (e.sourceId === nodeId) {
-        const tgt = this.state.getNode(e.targetId);
+      if (e.src === nodeId) {
+        const tgt = this.state.getNode(e.tgt);
         if (tgt && tgt.vhostId !== newVhostId) toRemove.push(e.id);
-      } else if (e.targetId === nodeId) {
-        const src = this.state.getNode(e.sourceId);
+      } else if (e.tgt === nodeId) {
+        const src = this.state.getNode(e.src);
         if (src && src.vhostId !== newVhostId) toRemove.push(e.id);
       }
     });
@@ -533,30 +634,35 @@ export class VHostManager extends EventEmitter {
 }
 
 export class ConnectionManager extends EventEmitter {
-  public isConnecting = false;
-  public sourceId: string | null = null;
-  constructor(
-    public state: DiagramState,
-    public vhostManager: VHostManager,
-  ) {
+  public state: DiagramState;
+  public vhostManager: VHostManager;
+  public isConnecting: boolean;
+  public src: string | null;
+  public tgt: string | null = null;
+
+  constructor(state: DiagramState, vhostManager: VHostManager) {
     super();
+    this.state = state;
+    this.vhostManager = vhostManager;
+    this.isConnecting = false;
+    this.src = null;
   }
-  start(sourceId: string) {
+  start(src: string) {
     this.isConnecting = true;
-    this.sourceId = sourceId;
+    this.src = src;
     this.emit("change");
   }
   cancel() {
     this.isConnecting = false;
-    this.sourceId = null;
+    this.src = null;
     this.emit("change");
   }
   validateAndCreate(targetId: string) {
-    if (!this.isConnecting || !this.sourceId || this.sourceId === targetId) {
+    if (!this.isConnecting || !this.src || this.src === targetId) {
       this.cancel();
       return null;
     }
-    const src = this.state.getNode(this.sourceId),
+    const src = this.state.getNode(this.src),
       tgt = this.state.getNode(targetId);
     if (
       src &&
@@ -571,13 +677,11 @@ export class ConnectionManager extends EventEmitter {
     if (
       !this.state
         .getEdges()
-        .some(
-          (e: any) => e.sourceId === this.sourceId && e.targetId === targetId,
-        )
+        .some((e) => e.src === this.src && e.tgt === targetId)
     ) {
       const edge = new EdgeModel({
         id: this.state.generateId("e"),
-        src: this.sourceId,
+        src: this.src,
         tgt: targetId,
         cps: [],
       });
@@ -590,15 +694,30 @@ export class ConnectionManager extends EventEmitter {
 }
 
 export class GraphUtils {
+  static bfsUp(state: DiagramState, startIds: string[]) {
+    const visited = new Set(startIds);
+    const queue = [...startIds];
+    while (queue.length) {
+      const cur = queue.shift();
+      state.getEdges().forEach((e) => {
+        if (e.tgt === cur && !visited.has(e.src)) {
+          visited.add(e.src);
+          queue.push(e.src);
+        }
+      });
+    }
+    return visited;
+  }
+
   static bfsDown(state: DiagramState, startIds: string[]) {
     const visited = new Set(startIds),
       queue = [...startIds];
     while (queue.length) {
       const cur = queue.shift();
       state.getEdges().forEach((e: any) => {
-        if (e.sourceId === cur && !visited.has(e.targetId)) {
-          visited.add(e.targetId);
-          queue.push(e.targetId);
+        if (e.src === cur && !visited.has(e.tgt)) {
+          visited.add(e.tgt);
+          queue.push(e.tgt);
         }
       });
     }
@@ -607,14 +726,14 @@ export class GraphUtils {
   static predecessors(state: DiagramState, id: string) {
     return state
       .getEdges()
-      .filter((e: any) => e.targetId === id)
-      .map((e: any) => e.sourceId);
+      .filter((e: any) => e.tgt === id)
+      .map((e: any) => e.src);
   }
   static successors(state: DiagramState, id: string) {
     return state
       .getEdges()
-      .filter((e: any) => e.sourceId === id)
-      .map((e: any) => e.targetId);
+      .filter((e: any) => e.src === id)
+      .map((e: any) => e.tgt);
   }
   static bindingMatchesRoutingKey(rkStr: string, bpStr: string) {
     const rk = rkStr.toLowerCase().split("."),
@@ -649,8 +768,8 @@ export class GraphUtils {
         this.successors(state, pubId).forEach((exId) => {
           const matched = state
             .getEdges()
-            .filter((e: any) => e.sourceId === exId)
-            .map((e: any) => e.targetId)
+            .filter((e: any) => e.src === exId)
+            .map((e: any) => e.tgt)
             .filter((id: string) => {
               const bn = state.getNode(id);
               return (
@@ -747,20 +866,30 @@ export class GraphUtils {
       return highlighted;
     }
     state.getEdges().forEach((e: any) => {
-      if (e.sourceId === startId) highlighted.add(e.targetId);
-      if (e.targetId === startId) highlighted.add(e.sourceId);
+      if (e.src === startId) highlighted.add(e.tgt);
+      if (e.tgt === startId) highlighted.add(e.src);
     });
     return highlighted;
   }
 }
 
 export class LayoutManager {
+  public state: DiagramState;
+  public history: HistoryManager;
+  public viewport: Viewport;
+  public vhostManager: VHostManager;
+
   constructor(
-    public state: DiagramState,
-    public history: HistoryManager,
-    public viewport: Viewport,
-    public vhostManager: VHostManager,
-  ) {}
+    state: DiagramState,
+    history: HistoryManager,
+    viewport: Viewport,
+    vhostManager: VHostManager,
+  ) {
+    this.state = state;
+    this.history = history;
+    this.viewport = viewport;
+    this.vhostManager = vhostManager;
+  }
   equalizeAndNormalize() {
     const colMap: Record<string, string> = {
       msg: "message",
@@ -772,11 +901,11 @@ export class LayoutManager {
     };
     const ROW_GAP = 30,
       TOP_PAD = 40;
-    const cols: Record<string, any[]> = {};
+    const cols: Partial<Record<keyof typeof X_POS, CommonNodeData[]>> = {};
     (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
       cols[k] = this.state
         .getNodes()
-        .filter((n: any) => n.type === colMap[k] && n.type !== "separator")
+        .filter((n) => n.type === colMap[k as string] && n.type !== "separator")
         .sort((a, b) => a.y - b.y);
       cols[k].forEach((n: any) => {
         const d = DEFAULTS[n.type];
@@ -787,11 +916,18 @@ export class LayoutManager {
         }
       });
     });
-    const colPackedH = (arr: any[]) =>
+    const colPackedH: (arr: CommonNodeData[]) => number = (
+      arr: CommonNodeData[],
+    ) =>
       arr.length
         ? arr.reduce((s, n) => s + n.h, 0) + ROW_GAP * (arr.length - 1)
         : 0;
-    const maxH = Math.max(...Object.values(cols).map(colPackedH), 100);
+    const maxH = Math.max(
+      ...Object.values(cols)
+        .filter((e) => e != null)
+        .map(colPackedH),
+      100,
+    );
     const cmds: Command[] = [];
     Object.keys(cols).forEach((k) => {
       const arr = cols[k] || [];
@@ -886,15 +1022,15 @@ export class LayoutManager {
     if (cmds.length > 0) this.history.execute(new BatchCmd(cmds));
   }
   tidyDiagram() {
-    Object.keys(X_POS).forEach((k) => {
-      (X_POS as any)[k] = {
+    (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
+      (X_POS)[k] = {
         msg: -253,
         pub: 50,
         ex: 325,
         bi: 710,
         q: 995,
         con: 1500,
-      }[k as keyof typeof X_POS];
+      }[k];
     });
     this.equalizeAndNormalize();
     this.state.getEdges().forEach((e: any) => {
@@ -1523,8 +1659,7 @@ export class Renderer {
     wrap.addEventListener("pointerenter", () => this.onHoverEnter(n.id));
     wrap.addEventListener("pointerleave", () => this.onHoverLeave());
     const worldEl = document.getElementById("world") as HTMLDivElement;
-    if (n.type === "vhost")
-      worldEl.insertBefore(wrap, worldEl.firstChild);
+    if (n.type === "vhost") worldEl.insertBefore(wrap, worldEl.firstChild);
     else worldEl.appendChild(wrap);
     if (this.selection.isSelected(n.id)) wrap.classList.add("selected");
     return wrap;
@@ -1550,8 +1685,8 @@ export class Renderer {
     const ns = "http://www.w3.org/2000/svg";
     const filter = this.vhostManager.currentFilter;
     this.state.getEdges().forEach((edge: any) => {
-      const src = this.state.getNode(edge.sourceId),
-        tgt = this.state.getNode(edge.targetId);
+      const src = this.state.getNode(edge.src),
+        tgt = this.state.getNode(edge.tgt);
       if (!src || !tgt) return;
       if (
         filter !== "all" &&
@@ -1657,19 +1792,19 @@ export class Renderer {
     if (this._hoverRaf) return;
     this._hoverRaf = requestAnimationFrame(() => {
       this._hoverRaf = null;
-      const targetId = this._hoverPendingId;
+      const tgt = this._hoverPendingId;
       this._hoverPendingId = null;
-      if (!targetId) return;
-      this.hoveredId = targetId;
+      if (!tgt) return;
+      this.hoveredId = tgt;
       if (
         this.selection.keyboardNavId &&
-        this.selection.keyboardNavId !== targetId
+        this.selection.keyboardNavId !== tgt
       ) {
         const prevEl = document.getElementById(this.selection.keyboardNavId);
         if (prevEl) prevEl.classList.remove("focused");
         this.selection.keyboardNavId = null;
       }
-      const connected = GraphUtils.getSmartConnected(this.state, targetId);
+      const connected = GraphUtils.getSmartConnected(this.state, tgt);
       const worldEl = document.getElementById("world");
       if (worldEl) worldEl.classList.add("hover-active");
       this.state.getNodes().forEach((node: any) => {
@@ -1690,7 +1825,7 @@ export class Renderer {
           .getEdges()
           .find((x: any) => x.id === (p as any).dataset.eid);
         if (!e) return;
-        const rel = connected.has(e.sourceId) && connected.has(e.targetId);
+        const rel = connected.has(e.src) && connected.has(e.tgt);
         p.classList.toggle("edge-dimmed", !rel);
         p.classList.toggle("edge-highlighted", rel);
       });
@@ -1722,7 +1857,7 @@ export class Renderer {
           .getEdges()
           .find((x: any) => x.id === (p as any).dataset.eid);
         if (!e) return;
-        const rel = connected.has(e.sourceId) && connected.has(e.targetId);
+        const rel = connected.has(e.src) && connected.has(e.tgt);
         p.classList.toggle("edge-dimmed", !rel);
         p.classList.toggle("edge-highlighted", rel);
       });
@@ -2020,10 +2155,7 @@ export class InputHandler {
           e.preventDefault();
           return;
         }
-        if (
-          this.connectionManager.isConnecting &&
-          this.connectionManager.sourceId
-        )
+        if (this.connectionManager.isConnecting && this.connectionManager.src)
           this.connectionManager.cancel();
         else this.selection.clear();
       }
@@ -2588,7 +2720,9 @@ export class InputHandler {
             );
             if (prevEl) prevEl.classList.remove("focused");
             this.selection.keyboardNavId = verticalCandidates[0].id;
-            const el = document.getElementById(this.selection.keyboardNavId ?? '');
+            const el = document.getElementById(
+              this.selection.keyboardNavId ?? "",
+            );
             if (el) el.classList.add("focused");
           }
         }
@@ -2843,9 +2977,7 @@ export class UIManager {
     html += `<div class="stat-section">Canvas</div><div class="stat-row"><span class="stat-label">Total blocks</span><span class="stat-val">${filteredNodes.filter((n: any) => n.type !== "separator" && n.type !== "vhost").length}</span></div>`;
     const filteredEdges = this.state
       .getEdges()
-      .filter(
-        (e: any) => filteredIds.has(e.sourceId) && filteredIds.has(e.targetId),
-      );
+      .filter((e: any) => filteredIds.has(e.src) && filteredIds.has(e.tgt));
     html += `<div class="stat-row"><span class="stat-label">Connections</span><span class="stat-val">${filteredEdges.length}</span></div>`;
     const contentEl = document.getElementById("stats-content");
     if (contentEl) contentEl.innerHTML = html;
@@ -2863,7 +2995,10 @@ export class UIManager {
     const titleEl = document.getElementById("panel-title");
     if (titleEl)
       titleEl.textContent = n.type.charAt(0).toUpperCase() + n.type.slice(1);
-    const f: Record<KnownNodeType, {label: boolean, sub: boolean, rotate: boolean, resize: boolean}> = {
+    const f: Record<
+      KnownNodeType,
+      { label: boolean; sub: boolean; rotate: boolean; resize: boolean }
+    > = {
       message: { label: true, sub: false, rotate: true, resize: true },
       publisher: { label: true, sub: false, rotate: true, resize: true },
       exchange: { label: true, sub: false, rotate: true, resize: true },
@@ -3168,7 +3303,7 @@ export class UIManager {
       if (
         !this.state
           .getEdges()
-          .some((e: any) => e.sourceId === s.id && e.targetId === t.id)
+          .some((e: any) => e.src === s.id && e.tgt === t.id)
       )
         this.history.execute(
           new AddEdgeCmd(

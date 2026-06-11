@@ -1,3 +1,5 @@
+import type { NodeModel } from "./app";
+
 export interface Point {
   x: number;
   y: number;
@@ -10,10 +12,18 @@ export interface Bounds {
   h: number;
 }
 
-export type KnownNodeType = "message" | "publisher" | "exchange" | "binding" | "queue" | "consumer" | "separator" | "dlq";
+export type KnownNodeType =
+  | "message"
+  | "publisher"
+  | "exchange"
+  | "binding"
+  | "queue"
+  | "consumer"
+  | "separator"
+  | "dlq";
 
 export interface NodeData<T extends string = KnownNodeType | "vhost"> {
-  id: string | number;
+  id: string;
   type: T;
   x: number;
   y: number;
@@ -25,7 +35,7 @@ export interface NodeData<T extends string = KnownNodeType | "vhost"> {
   color?: string;
   rotate?: number;
   rotation?: number;
-  vhostId?: string | number | null;
+  vhostId?: string | null;
 }
 
 export interface SerializedNode {
@@ -43,7 +53,8 @@ export interface SerializedNode {
 }
 
 export interface VHostNodeData extends NodeData<"vhost"> {}
-export type CommonNodeData = VHostNodeData | NodeData;
+export type CommonNodeData = NodeData<KnownNodeType | "vhost">;
+export interface CommonNodeModel extends NodeModel<KnownNodeType | "vhost"> {}
 
 export interface EdgeData {
   id: string;
@@ -176,3 +187,43 @@ export interface UIManager {
   toggleTheme(): void;
   ioManager: IOManager;
 }
+
+export type X_POS_TYPE = Record<
+  "msg" | "pub" | "ex" | "bi" | "q" | "con",
+  number
+>;
+
+export type S_TYPE =
+  | "iam"
+  | "system"
+  | "policy"
+  | "org"
+  | "catalog"
+  | "inventory"
+  | "warehouse"
+  | "dispensing"
+  | "audit"
+  | "notification"
+  | "reporting"
+  | "inventory"
+  | "warehouse"
+  | "security"
+  | "integration";
+
+
+
+export type DC_TYPE = Record<S_TYPE, string>;
+export type CC_TYPE = Record<S_TYPE, string>;
+
+export type DEFAULTS_TYPE = Record<
+  | "publisher"
+  | "exchange"
+  | "queue"
+  | "consumer"
+  | "message"
+  | "binding"
+  | "separator"
+  | "dlq"
+  | "vhost",
+  { color: string; label: string, w: number, h: number }
+>;
