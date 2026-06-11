@@ -11,50 +11,50 @@
     <div id="topbar">
       <h1>RabbitMQ Builder</h1>
       <div class="tb-sep"></div>
-      <button class="tb-btn" disabled id="btn-undo">Undo</button
-      ><button class="tb-btn" disabled id="btn-redo">Redo</button>
+      <button class="tb-btn" disabled id="btn-undo">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 4H7.5C9.4 4 11 5.6 11 7.5S9.4 11 7.5 11H4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M4 2L2 4 4 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Undo
+      </button>
+      <button class="tb-btn" disabled id="btn-redo">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M10 4H4.5C2.6 4 1 5.6 1 7.5S2.6 11 4.5 11H8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M8 2L10 4 8 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Redo
+      </button>
       <div class="tb-sep"></div>
-      <button title="Pan tool (H)" class="tb-btn" id="btn-pan">Pan</button
-      ><button
-        title="Add a complete route row"
-        class="tb-btn"
-        id="btn-add-route"
-      >
-        Add Route</button
-      ><button title="Connect (C)" class="tb-btn" id="btn-conn">Connect</button>
+      <button title="Pan tool (H)" class="tb-btn" id="btn-pan">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v2M6.5 10v2M1 6.5h2M10 6.5h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M5 4.5V3a1 1 0 012 0v4.5l1.5-1a.9.9 0 011.2 1.3L7.5 10A3 3 0 014.5 11H4A3 3 0 011 8V6.5a1 1 0 012 0V7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Pan
+      </button>
+      <button title="Add a complete route row" class="tb-btn" id="btn-add-route">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Add Route
+      </button>
+      <button title="Connect (C)" class="tb-btn" id="btn-conn">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="2.5" cy="6" r="1.8" stroke="currentColor" stroke-width="1.3"/><circle cx="9.5" cy="6" r="1.8" stroke="currentColor" stroke-width="1.3"/><line x1="4.3" y1="6" x2="7.7" y2="6" stroke="currentColor" stroke-width="1.3"/></svg>
+        Connect
+      </button>
       <div class="tb-sep"></div>
       <button title="Tidy layout (auto-arrange)" class="tb-btn" id="btn-tidy">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6h8M2 3h6M2 9h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
         Tidy
       </button>
       <div class="tb-sep"></div>
-      <button
-        title="Export diagram as JSON"
-        class="tb-btn"
-        id="btn-export-json"
-      >
-        JSON</button
-      ><button
-        title="Export routing table as Markdown"
-        class="tb-btn"
-        id="btn-export-md"
-      >
-        MD</button
-      ><button
-        title="Import JSON or Markdown (.md) routing table"
-        class="tb-btn"
-        id="btn-import"
-      >
-        Import</button
-      ><input
-        accept=".json,.md,.txt"
-        id="import-input"
-        style="display: none"
-        type="file"
-      />
+      <button title="Export diagram as JSON" class="tb-btn" id="btn-export-json">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v7M3.5 5.5L6 8l2.5-2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 9.5V11h10V9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        JSON
+      </button>
+      <button title="Export routing table as Markdown" class="tb-btn" id="btn-export-md">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1" y="2.5" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.5 7.5V4.5l1.5 2 1.5-2v3M8.5 4.5v3M7.5 6.5l1-1.5 1 1.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        MD
+      </button>
+      <button title="Import JSON or Markdown (.md) routing table" class="tb-btn" id="btn-import">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 8V1M3.5 3.5L6 1l2.5 2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 9.5V11h10V9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        Import
+      </button>
+      <input accept=".json,.md,.txt" id="import-input" style="display: none" type="file" />
       <div class="tb-sep"></div>
-      <button class="tb-btn" id="btn-clear" style="color: var(--danger)">
-        ✕ Clear</button
-      ><button title="Toggle light/dark mode" class="tb-btn" id="btn-theme">
+      <button class="tb-btn" id="btn-clear" style="color: var(--danger)">✕ Clear</button>
+      <button title="Toggle light/dark mode" class="tb-btn" id="btn-theme">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M6 1v1M6 10v1M1 6h1M10 6h1M2.5 2.5l.7.7M8.8 8.8l.7.7M2.5 9.5l.7-.7M8.8 3.2l.7-.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
         Light
       </button>
       <div class="tb-sep"></div>
@@ -67,56 +67,11 @@
         <div id="world">
           <svg id="svg-layer">
             <defs>
-              <marker
-                id="arr"
-                markerheight="5"
-                markerwidth="5"
-                orient="auto"
-                refx="4.5"
-                refy="2.5"
-              >
-                <path
-                  d="M0.5,0.5 L4.5,2.5 L0.5,4.5"
-                  fill="none"
-                  stroke="#9ca3af"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="1.1"
-                />
+              <marker id="arr" markerheight="5" markerwidth="5" orient="auto" refx="4.5" refy="2.5">
+                <path d="M0.5,0.5 L4.5,2.5 L0.5,4.5" fill="none" stroke="#9ca3af" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.1" />
               </marker>
-              <marker
-                id="arr-hi"
-                markerheight="5"
-                markerwidth="5"
-                orient="auto"
-                refx="4.5"
-                refy="2.5"
-              >
-                <path
-                  d="M0.5,0.5 L4.5,2.5 L0.5,4.5"
-                  fill="none"
-                  stroke="#2563eb"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="1.2"
-                />
-              </marker>
-              <marker
-                id="arr-hi"
-                markerWidth="5"
-                markerHeight="5"
-                refX="4.5"
-                refY="2.5"
-                orient="auto"
-              >
-                <path
-                  d="M0.5,0.5 L4.5,2.5 L0.5,4.5"
-                  fill="none"
-                  stroke="#2563eb"
-                  stroke-width="1.2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
+              <marker id="arr-hi" markerheight="5" markerwidth="5" orient="auto" refx="4.5" refy="2.5">
+                <path d="M0.5,0.5 L4.5,2.5 L0.5,4.5" fill="none" stroke="#2563eb" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" />
               </marker>
             </defs>
           </svg>
@@ -127,105 +82,52 @@
         <div class="sb-title">Blocks</div>
         <button class="block-btn" data-block-type="publisher" draggable="true">
           <svg viewbox="0 0 140 58" class="shape-icon" height="44" width="64">
-            <polygon
-              points="0,0 121,0 140,29 121,58 0,58"
-              fill="#4f46e51a"
-              stroke="#4f46e5"
-              stroke-width="2"
-            /></svg
-          >Publisher</button
-        ><button class="block-btn" data-block-type="exchange" draggable="true">
+            <polygon points="0,0 121,0 140,29 121,58 0,58" fill="#4f46e51a" stroke="#4f46e5" stroke-width="2" />
+          </svg>
+          Publisher
+        </button>
+        <button class="block-btn" data-block-type="exchange" draggable="true">
           <svg viewbox="0 0 180 85" class="shape-icon" height="44" width="64">
-            <polygon
-              points="90,1 179,42.5 90,84 1,42.5"
-              fill="#d9780614"
-              stroke="#d97806"
-              stroke-width="2"
-            /></svg
-          >Exchange</button
-        ><button class="block-btn" data-block-type="queue" draggable="true">
+            <polygon points="90,1 179,42.5 90,84 1,42.5" fill="#d9780614" stroke="#d97806" stroke-width="2" />
+          </svg>
+          Exchange
+        </button>
+        <button class="block-btn" data-block-type="queue" draggable="true">
           <svg viewbox="0 0 350 50" class="shape-icon" height="28" width="64">
-            <rect
-              fill="#d978061a"
-              height="48"
-              rx="24"
-              stroke="#d97806"
-              stroke-width="2"
-              width="348"
-              x="1"
-              y="1"
-            /></svg
-          >Queue</button
-        ><button class="block-btn" data-block-type="consumer" draggable="true">
+            <rect fill="#d978061a" height="48" rx="24" stroke="#d97806" stroke-width="2" width="348" x="1" y="1" />
+          </svg>
+          Queue
+        </button>
+        <button class="block-btn" data-block-type="consumer" draggable="true">
           <svg viewbox="0 0 165 58" class="shape-icon" height="44" width="64">
-            <polygon
-              points="16,0 165,0 165,58 16,58 0,29"
-              fill="#15803d1a"
-              stroke="#15803d"
-              stroke-width="2"
-            /></svg
-          >Consumer
+            <polygon points="16,0 165,0 165,58 16,58 0,29" fill="#15803d1a" stroke="#15803d" stroke-width="2" />
+          </svg>
+          Consumer
         </button>
         <div class="sb-sep"></div>
         <button class="block-btn" data-block-type="message" draggable="true">
           <svg viewbox="0 0 150 60" class="shape-icon" height="40" width="64">
-            <rect
-              fill="#db28771a"
-              height="58"
-              rx="4"
-              stroke="#db2877"
-              stroke-width="2"
-              width="148"
-              x="1"
-              y="1"
-            /></svg
-          >Message</button
-        ><button class="block-btn" data-block-type="binding" draggable="true">
+            <rect fill="#db28771a" height="58" rx="4" stroke="#db2877" stroke-width="2" width="148" x="1" y="1" />
+          </svg>
+          Message
+        </button>
+        <button class="block-btn" data-block-type="binding" draggable="true">
           <svg viewbox="0 0 110 36" class="shape-icon" height="28" width="64">
-            <rect
-              stroke-dasharray="6 3"
-              fill="#4755691a"
-              height="34"
-              rx="3"
-              stroke="#475569"
-              stroke-width="1.8"
-              width="108"
-              x="1"
-              y="1"
-            /></svg
-          >Binding</button
-        ><button class="block-btn" data-block-type="separator" draggable="true">
-          <svg
-            class="shape-icon separator-icon"
-            viewbox="0 0 12 260"
-            height="44"
-            width="14"
-          >
-            <line
-              stroke-dasharray="6 5"
-              stroke="#64748b"
-              stroke-linecap="round"
-              stroke-width="2.5"
-              x1="6"
-              x2="6"
-              y1="0"
-              y2="260"
-            /></svg
-          >Separator</button
-        ><button class="block-btn" data-block-type="vhost" draggable="true">
+            <rect stroke-dasharray="6 3" fill="#4755691a" height="34" rx="3" stroke="#475569" stroke-width="1.8" width="108" x="1" y="1" />
+          </svg>
+          Binding
+        </button>
+        <button class="block-btn" data-block-type="separator" draggable="true">
+          <svg class="shape-icon separator-icon" viewbox="0 0 12 260" height="44" width="14">
+            <line stroke-dasharray="6 5" stroke="#64748b" stroke-linecap="round" stroke-width="2.5" x1="6" x2="6" y1="0" y2="260" />
+          </svg>
+          Separator
+        </button>
+        <button class="block-btn" data-block-type="vhost" draggable="true">
           <svg viewbox="0 0 140 80" class="shape-icon" height="44" width="64">
-            <rect
-              stroke-dasharray="8 4"
-              fill="#64748b0d"
-              height="78"
-              rx="8"
-              stroke="#64748b"
-              stroke-width="2"
-              width="138"
-              x="1"
-              y="1"
-            /></svg
-          >VHost
+            <rect stroke-dasharray="8 4" fill="#64748b0d" height="78" rx="8" stroke="#64748b" stroke-width="2" width="138" x="1" y="1" />
+          </svg>
+          VHost
         </button>
       </div>
     </div>
@@ -236,40 +138,28 @@
     <div id="panel">
       <button id="panel-close">✕</button>
       <h3 id="panel-title">Properties</h3>
-      <div class="pr"><label>Label</label><input id="pp-label" /></div>
-      <div class="pr"><label>Sub</label><input id="pp-sub" /></div>
+      <div class="pr"><label>Label</label><input id="pp-label" type="text" /></div>
+      <div class="pr"><label>Sub</label><input id="pp-sub" type="text" /></div>
       <div class="pr">
-        <label>Rotate</label
-        ><input id="pp-rot" max="180" min="-180" type="range" value="0" /><span
-          class="vl"
-          id="vrot"
-          >0°</span
-        >
+        <label>Rotate</label>
+        <input id="pp-rot" max="180" min="-180" type="range" value="0" />
+        <span class="vl" id="vrot">0°</span>
       </div>
       <div class="pr">
-        <label>Width</label
-        ><input id="pp-w" max="1200" min="60" type="range" value="130" /><span
-          class="vl"
-          id="vw"
-          >130</span
-        >
+        <label>Width</label>
+        <input id="pp-w" max="1200" min="60" type="range" value="130" />
+        <span class="vl" id="vw">130</span>
       </div>
       <div class="pr">
-        <label>Height</label
-        ><input id="pp-h" max="800" min="30" type="range" value="56" /><span
-          class="vl"
-          id="vh"
-          >56</span
-        >
+        <label>Height</label>
+        <input id="pp-h" max="800" min="30" type="range" value="56" />
+        <span class="vl" id="vh">56</span>
       </div>
       <div class="pr" id="pr-vhost" style="display: none">
-        <label>VHost</label
-        ><select id="pp-vhost"></select>
+        <label>VHost</label>
+        <select id="pp-vhost"></select>
       </div>
-      <div
-        class="pr"
-        style="flex-direction: column; align-items: flex-start; gap: 5px"
-      >
+      <div class="pr" style="flex-direction: column; align-items: flex-start; gap: 5px">
         <label>Color</label>
         <div class="swatch-grid" id="swatches"></div>
       </div>
@@ -277,460 +167,97 @@
     <div id="zbar">
       <button class="zb" id="zb-out">−</button>
       <div id="zlbl">100%</div>
-      <button class="zb" id="zb-in">+</button
-      ><button class="zb" id="zb-fit" style="font-size: 10px">⟲</button>
+      <button class="zb" id="zb-in">+</button>
+      <button class="zb" id="zb-fit" style="font-size: 10px">⟲</button>
     </div>
     <div id="toast"></div>
-    <div
-      id="route-modal-overlay"
-      style="
-        z-index: 2000;
-        background: #00000073;
-        justify-content: center;
-        align-items: center;
-        display: none;
-        position: fixed;
-        inset: 0;
-      "
-    >
-      <div
-        style="
-          background: var(--surface);
-          border: 1px solid var(--border2);
-          width: 520px;
-          max-width: 95vw;
-          font-family: var(--font);
-          color: var(--text);
-          border-radius: 10px;
-          padding: 20px 22px;
-          font-size: 12px;
-          box-shadow: 0 8px 40px #0000004d;
-        "
-        id="route-modal"
-      >
-        <div
-          style="
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 14px;
-            display: flex;
-          "
-        >
-          <span style="font-size: 13px; font-weight: 600">Add Route Row</span
-          ><button
-            style="
-              cursor: pointer;
-              color: var(--text3);
-              background: 0 0;
-              border: none;
-              padding: 2px 6px;
-              font-size: 16px;
-            "
-            onclick="app.uiManager.closeRouteModal()"
-          >
-            ✕
-          </button>
+    <div id="route-modal-overlay" style="z-index: 2000; background: #00000073; justify-content: center; align-items: center; display: none; position: fixed; inset: 0">
+      <div id="route-modal" style="background: var(--surface); border: 1px solid var(--border2); width: 520px; max-width: 95vw; font-family: var(--font); color: var(--text); border-radius: 10px; padding: 20px 22px; font-size: 12px; box-shadow: 0 8px 40px #0000004d">
+        <div style="justify-content: space-between; align-items: center; margin-bottom: 14px; display: flex">
+          <span style="font-size: 13px; font-weight: 600">Add Route Row</span>
+          <button style="cursor: pointer; color: var(--text3); background: 0 0; border: none; padding: 2px 6px; font-size: 16px">✕</button>
         </div>
         <div style="margin-bottom: 12px">
-          <label
-            style="
-              color: var(--text3);
-              text-transform: uppercase;
-              letter-spacing: 0.06em;
-              margin-bottom: 4px;
-              font-size: 10px;
-              display: block;
-            "
-            >Paste a route row (markdown or JSON) to auto-fill ↓</label
-          ><textarea
-            oninput="
-              /* parse logic omitted for brevity, handled by UIManager if needed */
-            "
-            placeholder="| \`iam.user.created\` | Iam Service | \`iam.exchange\` | \`#\` | \`audit-service.queue\` | Audit Service |
-— or paste a JSON nodes/edges object —"
-            style="
-              background: var(--surface2);
-              border: 1px solid var(--border);
-              width: 100%;
-              color: var(--text);
-              font-family: var(--mono);
-              resize: vertical;
-              border-radius: 5px;
-              outline: none;
-              padding: 6px 8px;
-              font-size: 10px;
-            "
-            id="rm-paste"
-            rows="3"
-          ></textarea>
+          <label style="color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; font-size: 10px; display: block">Paste a route row (markdown or JSON) to auto-fill ↓</label>
+          <textarea id="rm-paste" rows="3" placeholder="| `iam.user.created` | Iam Service | `iam.exchange` | `#` | `audit-service.queue` | Audit Service |&#10;— or paste a JSON nodes/edges object —" style="background: var(--surface2); border: 1px solid var(--border); width: 100%; color: var(--text); font-family: var(--mono); resize: vertical; border-radius: 5px; outline: none; padding: 6px 8px; font-size: 10px"></textarea>
         </div>
-        <div
-          style="
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 8px;
-            margin-bottom: 10px;
-            display: grid;
-          "
-        >
+        <div style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; display: grid">
           <div>
-            <label
-              style="
-                color: var(--text3);
-                margin-bottom: 3px;
-                font-size: 10px;
-                display: block;
-              "
-              >Message
-              <span style="color: var(--text3)">(routing key)</span></label
-            ><input
-              style="
-                background: var(--surface2);
-                border: 1px solid var(--border);
-                width: 100%;
-                color: var(--text);
-                font-family: var(--mono);
-                border-radius: 4px;
-                outline: none;
-                padding: 4px 7px;
-                font-size: 11px;
-              "
-              id="rm-msg"
-              placeholder="iam.user.created"
-            />
+            <label style="color: var(--text3); margin-bottom: 3px; font-size: 10px; display: block">Message <span style="color: var(--text3)">(routing key)</span></label>
+            <input id="rm-msg" placeholder="iam.user.created" style="background: var(--surface2); border: 1px solid var(--border); width: 100%; color: var(--text); font-family: var(--mono); border-radius: 4px; outline: none; padding: 4px 7px; font-size: 11px" />
           </div>
           <div>
-            <label
-              style="
-                color: var(--text3);
-                margin-bottom: 3px;
-                font-size: 10px;
-                display: block;
-              "
-              >Publisher</label
-            ><input
-              placeholder="Iam Service"
-              style="
-                background: var(--surface2);
-                border: 1px solid var(--border);
-                width: 100%;
-                color: var(--text);
-                font-family: var(--font);
-                border-radius: 4px;
-                outline: none;
-                padding: 4px 7px;
-                font-size: 11px;
-              "
-              id="rm-pub"
-            />
+            <label style="color: var(--text3); margin-bottom: 3px; font-size: 10px; display: block">Publisher</label>
+            <input id="rm-pub" placeholder="Iam Service" style="background: var(--surface2); border: 1px solid var(--border); width: 100%; color: var(--text); font-family: var(--font); border-radius: 4px; outline: none; padding: 4px 7px; font-size: 11px" />
           </div>
           <div>
-            <label
-              style="
-                color: var(--text3);
-                margin-bottom: 3px;
-                font-size: 10px;
-                display: block;
-              "
-              >Exchange</label
-            ><input
-              style="
-                background: var(--surface2);
-                border: 1px solid var(--border);
-                width: 100%;
-                color: var(--text);
-                font-family: var(--mono);
-                border-radius: 4px;
-                outline: none;
-                padding: 4px 7px;
-                font-size: 11px;
-              "
-              id="rm-ex"
-              placeholder="iam.exchange"
-            />
+            <label style="color: var(--text3); margin-bottom: 3px; font-size: 10px; display: block">Exchange</label>
+            <input id="rm-ex" placeholder="iam.exchange" style="background: var(--surface2); border: 1px solid var(--border); width: 100%; color: var(--text); font-family: var(--mono); border-radius: 4px; outline: none; padding: 4px 7px; font-size: 11px" />
           </div>
           <div>
-            <label
-              style="
-                color: var(--text3);
-                margin-bottom: 3px;
-                font-size: 10px;
-                display: block;
-              "
-              >Binding key</label
-            ><input
-              placeholder="# or iam.user.created"
-              style="
-                background: var(--surface2);
-                border: 1px solid var(--border);
-                width: 100%;
-                color: var(--text);
-                font-family: var(--mono);
-                border-radius: 4px;
-                outline: none;
-                padding: 4px 7px;
-                font-size: 11px;
-              "
-              id="rm-bind"
-            />
+            <label style="color: var(--text3); margin-bottom: 3px; font-size: 10px; display: block">Binding key</label>
+            <input id="rm-bind" placeholder="# or iam.user.created" style="background: var(--surface2); border: 1px solid var(--border); width: 100%; color: var(--text); font-family: var(--mono); border-radius: 4px; outline: none; padding: 4px 7px; font-size: 11px" />
           </div>
           <div>
-            <label
-              style="
-                color: var(--text3);
-                margin-bottom: 3px;
-                font-size: 10px;
-                display: block;
-              "
-              >Queue</label
-            ><input
-              style="
-                background: var(--surface2);
-                border: 1px solid var(--border);
-                width: 100%;
-                color: var(--text);
-                font-family: var(--mono);
-                border-radius: 4px;
-                outline: none;
-                padding: 4px 7px;
-                font-size: 11px;
-              "
-              id="rm-q"
-              placeholder="audit-service.queue"
-            />
+            <label style="color: var(--text3); margin-bottom: 3px; font-size: 10px; display: block">Queue</label>
+            <input id="rm-q" placeholder="audit-service.queue" style="background: var(--surface2); border: 1px solid var(--border); width: 100%; color: var(--text); font-family: var(--mono); border-radius: 4px; outline: none; padding: 4px 7px; font-size: 11px" />
           </div>
           <div>
-            <label
-              style="
-                color: var(--text3);
-                margin-bottom: 3px;
-                font-size: 10px;
-                display: block;
-              "
-              >Consumer</label
-            ><input
-              placeholder="Audit Service"
-              style="
-                background: var(--surface2);
-                border: 1px solid var(--border);
-                width: 100%;
-                color: var(--text);
-                font-family: var(--font);
-                border-radius: 4px;
-                outline: none;
-                padding: 4px 7px;
-                font-size: 11px;
-              "
-              id="rm-con"
-            />
+            <label style="color: var(--text3); margin-bottom: 3px; font-size: 10px; display: block">Consumer</label>
+            <input id="rm-con" placeholder="Audit Service" style="background: var(--surface2); border: 1px solid var(--border); width: 100%; color: var(--text); font-family: var(--font); border-radius: 4px; outline: none; padding: 4px 7px; font-size: 11px" />
           </div>
         </div>
-        <div
-          style="
-            justify-content: flex-end;
-            gap: 8px;
-            margin-top: 4px;
-            display: flex;
-          "
-        >
-          <button
-            style="
-              border: 1px solid var(--border);
-              color: var(--text2);
-              font-family: var(--font);
-              cursor: pointer;
-              background: 0 0;
-              border-radius: 5px;
-              padding: 5px 14px;
-              font-size: 11px;
-            "
-            onclick="app.uiManager.closeRouteModal()"
-          >
-            Cancel</button
-          ><button
-            style="
-              border: 1px solid var(--accent);
-              background: var(--accent-bg);
-              color: var(--accent);
-              font-family: var(--font);
-              cursor: pointer;
-              border-radius: 5px;
-              padding: 5px 14px;
-              font-size: 11px;
-              font-weight: 500;
-            "
-            id="rm-submit"
-            onclick="app.uiManager.submitRoute()"
-          >
-            Add Route
-          </button>
+        <div style="justify-content: flex-end; gap: 8px; margin-top: 4px; display: flex">
+          <button style="border: 1px solid var(--border); color: var(--text2); font-family: var(--font); cursor: pointer; background: 0 0; border-radius: 5px; padding: 5px 14px; font-size: 11px">Cancel</button>
+          <button id="rm-submit" style="border: 1px solid var(--accent); background: var(--accent-bg); color: var(--accent); font-family: var(--font); cursor: pointer; border-radius: 5px; padding: 5px 14px; font-size: 11px; font-weight: 500">Add Route</button>
         </div>
       </div>
     </div>
     <div aria-label="Navigation gamepad" id="gamepad">
-      <button
-        onmousedown="gpKey('ArrowUp', true)"
-        onmouseup="gpKey('ArrowUp', false)"
-        ontouchend="gpKey('ArrowUp',false)"
-        ontouchstart="gpKey('ArrowUp',true)"
-        aria-label="Up"
-        id="gp-up"
-      >
-        ▲</button
-      ><button
-        onmousedown="gpKey('ArrowDown', true)"
-        onmouseup="gpKey('ArrowDown', false)"
-        ontouchend="gpKey('ArrowDown',false)"
-        ontouchstart="gpKey('ArrowDown',true)"
-        aria-label="Down"
-        id="gp-down"
-      >
-        ▼</button
-      ><button
-        onmousedown="gpKey('ArrowLeft', true)"
-        onmouseup="gpKey('ArrowLeft', false)"
-        ontouchend="gpKey('ArrowLeft',false)"
-        ontouchstart="gpKey('ArrowLeft',true)"
-        aria-label="Left"
-        id="gp-left"
-      >
-        ◀</button
-      ><button
-        onmousedown="gpKey('ArrowRight', true)"
-        onmouseup="gpKey('ArrowRight', false)"
-        ontouchend="gpKey('ArrowRight',false)"
-        ontouchstart="gpKey('ArrowRight',true)"
-        aria-label="Right"
-        id="gp-right"
-      >
-        ▶
-      </button>
+      <button onmousedown="gpKey('ArrowUp', true)" onmouseup="gpKey('ArrowUp', false)" ontouchend="gpKey('ArrowUp',false)" ontouchstart="gpKey('ArrowUp',true)" aria-label="Up" id="gp-up">▲</button>
+      <button onmousedown="gpKey('ArrowDown', true)" onmouseup="gpKey('ArrowDown', false)" ontouchend="gpKey('ArrowDown',false)" ontouchstart="gpKey('ArrowDown',true)" aria-label="Down" id="gp-down">▼</button>
+      <button onmousedown="gpKey('ArrowLeft', true)" onmouseup="gpKey('ArrowLeft', false)" ontouchend="gpKey('ArrowLeft',false)" ontouchstart="gpKey('ArrowLeft',true)" aria-label="Left" id="gp-left">◀</button>
+      <button onmousedown="gpKey('ArrowRight', true)" onmouseup="gpKey('ArrowRight', false)" ontouchend="gpKey('ArrowRight',false)" ontouchstart="gpKey('ArrowRight',true)" aria-label="Right" id="gp-right">▶</button>
     </div>
-    <button
-      aria-label="Add block"
-      id="mob-add-btn"
-      onclick="app.uiManager.openRouteModal()"
-    >
-      +
-    </button>
+    <button aria-label="Add block" id="mob-add-btn" onclick="window.app.uiManager.openRouteModal()">+</button>
     <div onclick="this.style.display = 'none'" id="mob-drawer">
       <div id="mob-drawer-inner" onclick="event.stopPropagation()">
-        <div
-          style="
-            text-align: center;
-            width: 100%;
-            color: var(--text3);
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            margin-bottom: 4px;
-            font-size: 11px;
-            font-weight: 600;
-          "
-        >
-          Add Block
-        </div>
-        <button
-          onclick="
-            app.uiManager.addNode('publisher');
-            this.closest('#mob-drawer').style.display = 'none';
-          "
-          class="block-btn"
-        >
+        <div style="text-align: center; width: 100%; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; font-size: 11px; font-weight: 600">Add Block</div>
+        <button class="block-btn" onclick="window.app.uiManager.addNode('publisher'); this.closest('#mob-drawer').style.display = 'none';">
           <svg viewbox="0 0 140 58" class="shape-icon" height="32" width="48">
-            <polygon
-              points="0,0 121,0 140,29 121,58 0,58"
-              fill="#4f46e51a"
-              stroke="#4f46e5"
-              stroke-width="2"
-            /></svg
-          >Publisher</button
-        ><button
-          onclick="
-            app.uiManager.addNode('exchange');
-            this.closest('#mob-drawer').style.display = 'none';
-          "
-          class="block-btn"
-        >
+            <polygon points="0,0 121,0 140,29 121,58 0,58" fill="#4f46e51a" stroke="#4f46e5" stroke-width="2" />
+          </svg>
+          Publisher
+        </button>
+        <button class="block-btn" onclick="window.app.uiManager.addNode('exchange'); this.closest('#mob-drawer').style.display = 'none';">
           <svg viewbox="0 0 180 85" class="shape-icon" height="32" width="48">
-            <polygon
-              points="90,1 179,42.5 90,84 1,42.5"
-              fill="#d9780614"
-              stroke="#d97806"
-              stroke-width="2"
-            /></svg
-          >Exchange</button
-        ><button
-          onclick="
-            app.uiManager.addNode('queue');
-            this.closest('#mob-drawer').style.display = 'none';
-          "
-          class="block-btn"
-        >
+            <polygon points="90,1 179,42.5 90,84 1,42.5" fill="#d9780614" stroke="#d97806" stroke-width="2" />
+          </svg>
+          Exchange
+        </button>
+        <button class="block-btn" onclick="window.app.uiManager.addNode('queue'); this.closest('#mob-drawer').style.display = 'none';">
           <svg viewbox="0 0 350 50" class="shape-icon" height="20" width="48">
-            <rect
-              fill="#d978061a"
-              height="48"
-              rx="24"
-              stroke="#d97806"
-              stroke-width="2"
-              width="348"
-              x="1"
-              y="1"
-            /></svg
-          >Queue</button
-        ><button
-          onclick="
-            app.uiManager.addNode('consumer');
-            this.closest('#mob-drawer').style.display = 'none';
-          "
-          class="block-btn"
-        >
+            <rect fill="#d978061a" height="48" rx="24" stroke="#d97806" stroke-width="2" width="348" x="1" y="1" />
+          </svg>
+          Queue
+        </button>
+        <button class="block-btn" onclick="window.app.uiManager.addNode('consumer'); this.closest('#mob-drawer').style.display = 'none';">
           <svg viewbox="0 0 165 58" class="shape-icon" height="32" width="48">
-            <polygon
-              points="16,0 165,0 165,58 16,58 0,29"
-              fill="#15803d1a"
-              stroke="#15803d"
-              stroke-width="2"
-            /></svg
-          >Consumer</button
-        ><button
-          onclick="
-            app.uiManager.addNode('message');
-            this.closest('#mob-drawer').style.display = 'none';
-          "
-          class="block-btn"
-        >
+            <polygon points="16,0 165,0 165,58 16,58 0,29" fill="#15803d1a" stroke="#15803d" stroke-width="2" />
+          </svg>
+          Consumer
+        </button>
+        <button class="block-btn" onclick="window.app.uiManager.addNode('message'); this.closest('#mob-drawer').style.display = 'none';">
           <svg viewbox="0 0 150 60" class="shape-icon" height="30" width="48">
-            <rect
-              fill="#db28771a"
-              height="58"
-              rx="4"
-              stroke="#db2877"
-              stroke-width="2"
-              width="148"
-              x="1"
-              y="1"
-            /></svg
-          >Message</button
-        ><button
-          onclick="
-            app.uiManager.addNode('binding');
-            this.closest('#mob-drawer').style.display = 'none';
-          "
-          class="block-btn"
-        >
+            <rect fill="#db28771a" height="58" rx="4" stroke="#db2877" stroke-width="2" width="148" x="1" y="1" />
+          </svg>
+          Message
+        </button>
+        <button class="block-btn" onclick="window.app.uiManager.addNode('binding'); this.closest('#mob-drawer').style.display = 'none';">
           <svg viewbox="0 0 110 36" class="shape-icon" height="20" width="48">
-            <rect
-              stroke-dasharray="6 3"
-              fill="#4755691a"
-              height="34"
-              rx="3"
-              stroke="#475569"
-              stroke-width="1.8"
-              width="108"
-              x="1"
-              y="1"
-            /></svg
-          >Binding
+            <rect stroke-dasharray="6 3" fill="#4755691a" height="34" rx="3" stroke="#475569" stroke-width="1.8" width="108" x="1" y="1" />
+          </svg>
+          Binding
         </button>
       </div>
     </div>
