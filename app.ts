@@ -196,8 +196,8 @@ export class EventEmitter {
 
 // ── Command Pattern ──
 export class Command {
-  execute(_?: boolean) {}
-  undo(_?: boolean) {}
+  execute(_?: boolean) { }
+  undo(_?: boolean) { }
 }
 
 export class AddNodeCmd extends Command {
@@ -214,6 +214,27 @@ export class AddNodeCmd extends Command {
   }
   undo(batch: boolean = false) {
     this.state.removeNode(this.node.id, batch);
+  }
+}
+
+export class RemoveActualNodeCmd extends Command {
+  public node: CommonNodeModel;
+  public state: DiagramState;
+  public nodeId: string;
+
+  constructor(state: DiagramState, nodeId: string) {
+    super();
+    this.state = state;
+    this.nodeId = nodeId;
+    this.node = state.getNode(nodeId);
+  }
+
+  execute(batch: boolean = false) {
+    this.state.removeNode(this.nodeId, batch);
+  }
+
+  undo(batch: boolean = false) {
+    this.state.addNode(this.node, batch);
   }
 }
 
@@ -253,10 +274,8 @@ export class RemoveNodeCmd extends Command {
               }),
           ),
       );
-    cmds.push(new RemoveNodeCmd(this.state, this.nodeId, this.history));
+    cmds.push(new RemoveActualNodeCmd(this.state, this.nodeId));
     if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
-
-    // cmds.forEach((c) => c.execute(true));
   }
   undo(batch: boolean = false) {
     const cmds: Command[] = [];
@@ -266,7 +285,19 @@ export class RemoveNodeCmd extends Command {
         (e: any) => new AddEdgeCmd(this.state, new EdgeModel(e)),
       ),
     );
-    cmds.forEach((c) => c.execute(true));
+    if (this.node && this.node.type === "vhost")
+      cmds.push(
+        ...this.state
+          .getNodes()
+          .filter((n) => n.vhostId === this.nodeId)
+          .map(
+            (n) =>
+              new UpdateNodeCmd(this.state, n.id as string, {
+                vhostId: n.vhostId,
+              }),
+          ),
+      )
+    this.history.execute(new BatchCmd(cmds, this.state))
   }
 }
 
@@ -291,6 +322,7 @@ export class UpdateNodeCmd extends Command {
     this.state.updateNode(this.nodeId, this.newData, batch);
   }
   undo(batch: boolean = false) {
+    console.log(this.oldData)
     this.state.updateNode(this.nodeId, this.oldData, batch);
   }
 }
@@ -327,7 +359,9 @@ export class RemoveEdgeCmd extends Command {
     this.state.removeEdge(this.edgeId, batch);
   }
   undo(batch: boolean = false) {
-    if (this.edge) this.state.addEdge(this.edge, batch);
+    // if (this.edge) 
+    this.state.addEdge(this.edge, batch);
+    // else this.state.addEdge(new EdgeModel({}), batch);
   }
 }
 
@@ -933,6 +967,7 @@ export class GraphUtils {
   }
 }
 
+// tidy & distribute
 export class LayoutManager {
   public state: DiagramState;
   public history: HistoryManager;
@@ -950,7 +985,7 @@ export class LayoutManager {
     this.viewport = viewport;
     this.vhostManager = vhostManager;
   }
-  equalizeAndNormalize() {
+  equalizeAndNormalize(newHistory: boolean = true) {
     const cmds: Command[] = [];
     const colMap: Record<string, string> = {
       msg: "message",
@@ -1079,7 +1114,13 @@ export class LayoutManager {
         }),
       );
     }
-    if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
+    if (cmds.length > 0) {
+      if (newHistory) this.history.execute(new BatchCmd(cmds, this.state));
+      else {
+        cmds.forEach(cmd => cmd.execute(true))
+        this.state.emit("change", { type: "equalizeAndNormalize" })
+      }
+    }
   }
   tidyDiagram() {
     (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
@@ -1122,13 +1163,14 @@ export class LayoutManager {
   }
 }
 
+// import & export
 export class IOManager {
   constructor(
     public state: DiagramState,
     public history: HistoryManager,
     public viewport: Viewport,
     public vhostManager: VHostManager,
-  ) {}
+  ) { }
   exportJSON() {
     const blob = new Blob(
       [
@@ -1308,9 +1350,9 @@ export class IOManager {
         label:
           type === "publisher" || type === "consumer"
             ? label
-                .split(/[-_\s]+/)
-                .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                .join(" ")
+              .split(/[-_\s]+/)
+              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+              .join(" ")
             : label,
         sub: d.sub,
         color,
@@ -1481,12 +1523,12 @@ export class IOManager {
 
 // ── 3. View & Rendering ──
 export class Renderer {
-  public inputHandler: any;
+  public inputHandler!: InputHandler;
   public hoveredId: string | null = null;
   public _hoverRaf: number | null = null;
   public _hoverPendingId: string | null = null;
   public history: HistoryManager;
-  
+
   constructor(
     public state: DiagramState,
     public selection: SelectionManager,
@@ -1495,6 +1537,7 @@ export class Renderer {
     history: HistoryManager
   ) {
     this.state.on("change", () => this.render());
+    // this.state.on("update", ({ id }: { id: string }) => this.renderNode(id));
     this.selection.on("change", () => this.updateSelection());
     this.vhostManager.on("change", () => this.render());
     this.history = history;
@@ -1514,19 +1557,19 @@ export class Renderer {
       const pts =
         type === "publisher"
           ? [
-              [0, 0],
-              [w - t, 0],
-              [w, h / 2],
-              [w - t, h],
-              [0, h],
-            ]
+            [0, 0],
+            [w - t, 0],
+            [w, h / 2],
+            [w - t, h],
+            [0, h],
+          ]
           : [
-              [t, 0],
-              [w, 0],
-              [w, h],
-              [t, h],
-              [0, h / 2],
-            ];
+            [t, 0],
+            [w, 0],
+            [w, h],
+            [t, h],
+            [0, h / 2],
+          ];
       const r = Math.min(8, Math.max(2, h * 0.06));
       const off = (a: number[], b: number[], dv: number) => {
         const vx = b[0] - a[0],
@@ -1618,10 +1661,10 @@ export class Renderer {
     requestAnimationFrame(() => {
       wrap.style.transform = `rotate(${n.rotation}deg) scale(1)`;
       wrap.style.opacity = "1";
-      setTimeout(() => {
-        wrap.style.opacity = "";
-        wrap.style.transition = "";
-      }, 160);
+      // setTimeout(() => {
+      //   wrap.style.opacity = "";
+      //   wrap.style.transition = "";
+      // }, 160);
     });
     if (n.type === "vhost") {
       wrap.style.cursor = "default";
@@ -1712,9 +1755,10 @@ export class Renderer {
       rot.style.top = "-10px";
       rot.style.left = "50%";
       rot.style.transform = "translateX(-50%)";
-      rot.addEventListener("pointerdown", (e) =>
-        this.inputHandler.startRotate(e, n.id),
-      );
+      rot.addEventListener("pointerdown", (e) => {
+        // console.log("rotate")
+        this.inputHandler.startRotate(e, n.id)
+      });
       handleContainer.appendChild(rot);
     }
     wrap.addEventListener("pointerdown", (e) =>
@@ -2034,7 +2078,7 @@ export class InputHandler {
             this.uiManager.addNode(
               btn.dataset.blockType || "",
               (e.clientX - rect.left - this.viewport.panX) /
-                this.viewport.scale,
+              this.viewport.scale,
               (e.clientY - rect.top - this.viewport.panY) / this.viewport.scale,
             );
           }
@@ -2178,9 +2222,10 @@ export class InputHandler {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   }
   startRotate(e: PointerEvent, id: string) {
+    // console.log("startRotate")
     e.stopPropagation();
     e.preventDefault();
-    this.clearActiveInteractions();
+    // this.clearActiveInteractions();
     const n = this.state.getNode(id);
     if (!n) return;
     const el = document.getElementById(id);
@@ -2197,6 +2242,7 @@ export class InputHandler {
     };
     el.classList.add("rotating");
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
+
   }
   onCanvasDown(e: PointerEvent) {
     this.renderer.clearHoverState();
@@ -2307,7 +2353,7 @@ export class InputHandler {
           document.getElementById("canvas") as HTMLElement
         ).getBoundingClientRect();
         const wx =
-            (e.clientX - r.left - this.viewport.panX) / this.viewport.scale,
+          (e.clientX - r.left - this.viewport.panX) / this.viewport.scale,
           wy = (e.clientY - r.top - this.viewport.panY) / this.viewport.scale;
         const edgeObj = this.state
           .getEdges()
@@ -2344,13 +2390,16 @@ export class InputHandler {
       this.dragMoved = true;
       const n = this.state.getNode(this.rotId);
       if (!n) return;
-      const rect = document.getElementById(this.rotId)!.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2,
-        cy = rect.top + rect.height / 2;
-      const a = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+      // const rect = document.getElementById(this.rotId)!.getBoundingClientRect();
+      // const cx = rect.left + rect.width / 2,
+      //   cy = rect.top + rect.height / 2;
+      const a = Math.atan2(e.clientY - this.rotStart.cy, e.clientX - this.rotStart.cx) * (180 / Math.PI);
       let r = this.rotStart.startRot + (a - this.rotStart.startAngle);
       if ((e as MouseEvent).shiftKey) r = Math.round(r / 15) * 15;
-      
+
+      this.state.updateNode(this.rotId, { rotate: Math.round(r) }, true);      
+      // this.renderer.renderNode(this.state.nodes.get(this.rotId))
+      // this.state.emit("change", { type: "dragging rotation point", id: this.rotId })
       return;
     }
 
@@ -2388,14 +2437,14 @@ export class InputHandler {
                 (e.clientY - this.viewport.panY) / this.viewport.scale - node.y,
             };
           // cmds.push(
-            this.state.updateNode(id, {
-              x:
-                (e.clientX - this.viewport.panX) / this.viewport.scale -
-                (node as any).dragOffset.x,
-              y:
-                (e.clientY - this.viewport.panY) / this.viewport.scale -
-                (node as any).dragOffset.y,
-            }, true)
+          this.state.updateNode(id, {
+            x:
+              (e.clientX - this.viewport.panX) / this.viewport.scale -
+              (node as any).dragOffset.x,
+            y:
+              (e.clientY - this.viewport.panY) / this.viewport.scale -
+              (node as any).dragOffset.y,
+          }, true)
           // );
         }
       });
@@ -2446,7 +2495,9 @@ export class InputHandler {
     // if dragging a rotate handle but didn't move enough to count as a drag, revert the rotation to avoid small accidental rotations from misclicks. otherwise save the new rotation
     if (this.rotId) {
       if (this.dragMoved)
-        this.history.execute(new UpdateNodeCmd(this.state, this.rotId, {}));
+        this.history.execute(new UpdateNodeCmd(this.state, this.rotId, { rotation: this.state.nodes.get(this.rotId)?.rotation}));
+      const el = document.getElementById(this.rotId);
+      if (el) el.classList.remove("rotating");
       this.rotId = null;
       return;
     }
@@ -2488,7 +2539,7 @@ export class InputHandler {
     }
   }
 
-  
+
   onKeyDown(e: KeyboardEvent) {
     if (e.repeat) return;
     const typing =
@@ -3249,13 +3300,13 @@ export class UIManager {
       x ??
       (canvas
         ? (canvas.clientWidth / 2 - (window as any).app.viewport.panX) /
-          (window as any).app.viewport.scale
+        (window as any).app.viewport.scale
         : 0);
     const cy =
       y ??
       (canvas
         ? (canvas.clientHeight / 2 - (window as any).app.viewport.panY) /
-          (window as any).app.viewport.scale
+        (window as any).app.viewport.scale
         : 0);
     const n = new NodeModel({
       id: this.state.generateId(),
@@ -3352,9 +3403,9 @@ export class UIManager {
       PALETTE[Math.floor(Math.random() * PALETTE.length)];
     const conColor =
       (CC as any)[
-        Object.keys(CC).find((k) =>
-          vals.con.toLowerCase().includes(k),
-        ) as keyof typeof CC
+      Object.keys(CC).find((k) =>
+        vals.con.toLowerCase().includes(k),
+      ) as keyof typeof CC
       ] || PALETTE[Math.floor(Math.random() * PALETTE.length)];
     const getOrMake = (
       type: KnownNodeType | "vhost",
@@ -3387,9 +3438,9 @@ export class UIManager {
         label:
           type === "publisher" || type === "consumer"
             ? label
-                .split(/[-_\s]+/)
-                .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                .join(" ")
+              .split(/[-_\s]+/)
+              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+              .join(" ")
             : label,
         sub: "",
         color,
@@ -3537,7 +3588,7 @@ export class DiagramApp {
         .split(/[-_\s]+/)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
         .join(" ");
-        
+
     const mkN = (
       type: KnownNodeType | "vhost",
       x: number,
@@ -3592,13 +3643,13 @@ export class DiagramApp {
         (DC as any).system,
       );
     const m4 = mkN(
-        "message",
-        -253,
-        0,
-        "policy.access.denied",
-        "",
-        (DC as any).policy,
-      ),
+      "message",
+      -253,
+      0,
+      "policy.access.denied",
+      "",
+      (DC as any).policy,
+    ),
       m5 = mkN("message", -253, 0, "org.facility.created", "", (DC as any).org),
       m6 = mkN(
         "message",
@@ -3609,13 +3660,13 @@ export class DiagramApp {
         (DC as any).catalog,
       );
     const m7 = mkN(
-        "message",
-        -253,
-        0,
-        "inventory.stock.changed",
-        "",
-        (DC as any).inventory,
-      ),
+      "message",
+      -253,
+      0,
+      "inventory.stock.changed",
+      "",
+      (DC as any).inventory,
+    ),
       m8 = mkN(
         "message",
         -253,
@@ -3661,13 +3712,13 @@ export class DiagramApp {
         (DC as any).inventory,
       );
     const pub7 = mkN(
-        "publisher",
-        50,
-        0,
-        "warehouse-service",
-        "",
-        (DC as any).warehouse,
-      ),
+      "publisher",
+      50,
+      0,
+      "warehouse-service",
+      "",
+      (DC as any).warehouse,
+    ),
       pub8 = mkN(
         "publisher",
         50,
@@ -3712,13 +3763,13 @@ export class DiagramApp {
         (DC as any).inventory,
       );
     const ex_wh = mkN(
-        "exchange",
-        325,
-        0,
-        "warehouse.exchange",
-        "",
-        (DC as any).warehouse,
-      ),
+      "exchange",
+      325,
+      0,
+      "warehouse.exchange",
+      "",
+      (DC as any).warehouse,
+    ),
       ex_disp = mkN(
         "exchange",
         325,
@@ -3748,13 +3799,13 @@ export class DiagramApp {
       ),
       b5_1 = mkN("binding", 710, 0, "#", "", (CC as any).audit);
     const b5_2 = mkN(
-        "binding",
-        710,
-        0,
-        "org.facility.created",
-        "",
-        (CC as any).reporting,
-      ),
+      "binding",
+      710,
+      0,
+      "org.facility.created",
+      "",
+      (CC as any).reporting,
+    ),
       b6_1 = mkN("binding", 710, 0, "#", "", (CC as any).audit),
       b6_2 = mkN(
         "binding",
@@ -3765,23 +3816,23 @@ export class DiagramApp {
         (CC as any).reporting,
       );
     const b6_3 = mkN(
-        "binding",
-        710,
-        0,
-        "catalog.drug.created",
-        "",
-        (CC as any).inventory,
-      ),
+      "binding",
+      710,
+      0,
+      "catalog.drug.created",
+      "",
+      (CC as any).inventory,
+    ),
       b7_1 = mkN("binding", 710, 0, "#", "", (CC as any).audit),
       b7_2 = mkN("binding", 710, 0, "inventory.#", "", (CC as any).reporting);
     const b7_3 = mkN(
-        "binding",
-        710,
-        0,
-        "inventory.#",
-        "",
-        (CC as any).notification,
-      ),
+      "binding",
+      710,
+      0,
+      "inventory.#",
+      "",
+      (CC as any).notification,
+    ),
       b8_3 = mkN(
         "binding",
         710,
@@ -3809,13 +3860,13 @@ export class DiagramApp {
       ),
       b10_1 = mkN("binding", 710, 0, "#", "", (CC as any).audit);
     const b10_2 = mkN(
-        "binding",
-        710,
-        0,
-        "dispensing.medication.dispensed",
-        "",
-        (CC as any).reporting,
-      ),
+      "binding",
+      710,
+      0,
+      "dispensing.medication.dispensed",
+      "",
+      (CC as any).reporting,
+    ),
       b10_3 = mkN(
         "binding",
         710,
@@ -3825,13 +3876,13 @@ export class DiagramApp {
         (CC as any).integration,
       );
     const q_aud = mkN(
-        "queue",
-        995,
-        0,
-        "audit-service.queue",
-        "",
-        (CC as any).audit,
-      ),
+      "queue",
+      995,
+      0,
+      "audit-service.queue",
+      "",
+      (CC as any).audit,
+    ),
       q_not = mkN(
         "queue",
         995,
@@ -3849,13 +3900,13 @@ export class DiagramApp {
         (CC as any).reporting,
       );
     const q_inv = mkN(
-        "queue",
-        995,
-        0,
-        "inventory-service.queue",
-        "",
-        (CC as any).inventory,
-      ),
+      "queue",
+      995,
+      0,
+      "inventory-service.queue",
+      "",
+      (CC as any).inventory,
+    ),
       q_wh = mkN(
         "queue",
         995,
@@ -3881,13 +3932,13 @@ export class DiagramApp {
       (CC as any).integration,
     );
     const c_aud = mkN(
-        "consumer",
-        1500,
-        0,
-        "audit-service",
-        "",
-        (CC as any).audit,
-      ),
+      "consumer",
+      1500,
+      0,
+      "audit-service",
+      "",
+      (CC as any).audit,
+    ),
       c_not = mkN(
         "consumer",
         1500,
@@ -3898,13 +3949,13 @@ export class DiagramApp {
       ),
       c_rep = mkN("consumer", 1500, 0, "Reporting", "", (CC as any).reporting);
     const c_inv = mkN(
-        "consumer",
-        1500,
-        0,
-        "inventory-service",
-        "",
-        (CC as any).inventory,
-      ),
+      "consumer",
+      1500,
+      0,
+      "inventory-service",
+      "",
+      (CC as any).inventory,
+    ),
       c_wh = mkN(
         "consumer",
         1500,
@@ -4009,7 +4060,6 @@ export class DiagramApp {
     const cmds: Command[] = [];
 
     cmds.push(...uniqueNodes.map((n: any) => new AddNodeCmd(this.state, n)));
-    // uniqueNodes.forEach((n: any) => this.state.addNode(n));
     uniqueNodes.forEach((n: any) => {
       if (n.type !== "vhost" && n.type !== "separator")
         n.vhostId = defaultVhost.id;
@@ -4083,11 +4133,10 @@ export class DiagramApp {
         mkE(q_int, c_int),
       ].map((e: any) => new AddEdgeCmd(this.state, e)),
     );
-
     this.history.execute(new BatchCmd(cmds, this.state));
-    // .forEach((e: any) => this.state.addEdge(e));
+
     this.uiManager.updateVhostFilter();
-    this.layoutManager.equalizeAndNormalize();
+    this.layoutManager.equalizeAndNormalize(false);
     this.viewport.fitToNodes(this.state.getNodes());
   }
 }
