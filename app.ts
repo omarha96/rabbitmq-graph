@@ -1,10 +1,18 @@
 import {
+  type Bounds,
+  type CC_TYPE,
   type CommonNodeData,
+  type CommonNodeModel,
+  type DC_TYPE,
+  type DEFAULTS_TYPE,
   type DiagramData,
   type EdgeData,
   type KnownNodeType,
   type NodeData,
+  type NodeProps,
+  type Point,
   type VHostNodeData,
+  type X_POS_TYPE,
 } from "./types";
 
 const PALETTE: string[] = [
@@ -30,18 +38,18 @@ const PALETTE: string[] = [
   "#64748b",
 ];
 const FILL_OP = "1a";
-const DEFAULTS: Record<string, any> = {
-  publisher: { label: "Publisher", sub: "", w: 140, h: 58, color: "#4f46e5" },
-  exchange: { label: "Exchange", sub: "", w: 180, h: 85, color: "#d97706" },
-  queue: { label: "", sub: "", w: 350, h: 50, color: "#d97706" },
-  consumer: { label: "Consumer", sub: "", w: 165, h: 58, color: "#15803d" },
-  message: { label: "Message", sub: "", w: 150, h: 60, color: "#db2777" },
-  binding: { label: "#", sub: "", w: 110, h: 36, color: "#475569" },
-  separator: { label: "", sub: "", w: 12, h: 260, color: "#64748b" },
-  dlq: { label: "", sub: "", w: 350, h: 50, color: "#dc2626" },
-  vhost: { label: "vhost", sub: "", w: 600, h: 400, color: "#64748b" },
+const DEFAULTS: DEFAULTS_TYPE = {
+  publisher: { label: "Publisher", w: 140, h: 58, color: "#4f46e5" },
+  exchange: { label: "Exchange", w: 180, h: 85, color: "#d97706" },
+  queue: { label: "", w: 350, h: 50, color: "#d97706" },
+  consumer: { label: "Consumer", w: 165, h: 58, color: "#15803d" },
+  message: { label: "Message", w: 150, h: 60, color: "#db2777" },
+  binding: { label: "#", w: 110, h: 36, color: "#475569" },
+  separator: { label: "", w: 12, h: 260, color: "#64748b" },
+  dlq: { label: "", w: 350, h: 50, color: "#dc2626" },
+  vhost: { label: "vhost", w: 600, h: 400, color: "#64748b" },
 };
-const X_POS: Record<string, number> = {
+const X_POS: X_POS_TYPE = {
   msg: -253,
   pub: 50,
   ex: 325,
@@ -49,7 +57,7 @@ const X_POS: Record<string, number> = {
   q: 995,
   con: 1500,
 };
-const DC: Record<string, string> = {
+const DC: DC_TYPE = {
   iam: "#4f46e5",
   system: "#0891b2",
   policy: "#dc2626",
@@ -59,7 +67,7 @@ const DC: Record<string, string> = {
   warehouse: "#0369a1",
   dispensing: "#db2777",
 };
-const CC: Record<string, string> = {
+const CC: CC_TYPE = {
   audit: "#15803d",
   notification: "#7c3aed",
   reporting: "#0d9488",
@@ -69,9 +77,10 @@ const CC: Record<string, string> = {
   integration: "#94a3b8",
 };
 
-export class NodeModel {
-  public id: string | number;
-  public type: string;
+// ── 1. Core Domain Models ──
+export class NodeModel<T extends KnownNodeType | "vhost" = KnownNodeType> {
+  public type: T;
+  public id: string;
   public x: number;
   public y: number;
   public w: number;
@@ -80,12 +89,12 @@ export class NodeModel {
   public subLabel?: string;
   public color?: string;
   public rotation: number;
-  public vhostId: string | number | null;
+  public vhostId: string | null;
   public dragOffset?: { x: number; y: number };
 
-  constructor(data: NodeData) {
+  constructor(data: NodeData<T>) {
     this.id = data.id;
-    this.type = data.type;
+    this.type = data.type as T;
     this.x = data.x;
     this.y = data.y;
     this.w = data.w || 0;
@@ -96,10 +105,24 @@ export class NodeModel {
     this.rotation = data.rotate || data.rotation || 0;
     this.vhostId = data.vhostId !== undefined ? data.vhostId : null;
   }
-  public getCenter() {
+  public getCenter(): Point {
     return { x: this.x + this.w / 2, y: this.y + this.h / 2 };
   }
-  public serialize() {
+
+  public getBounds(): Bounds {
+    return { x: this.x, y: this.y, w: this.w, h: this.h };
+  }
+
+  public containsPoint(px: number, py: number): boolean {
+    return (
+      px >= this.x &&
+      px <= this.x + this.w &&
+      py >= this.y &&
+      py <= this.y + this.h
+    );
+  }
+
+  public serialize(): CommonNodeData {
     return {
       id: this.id,
       type: this.type,
@@ -115,40 +138,44 @@ export class NodeModel {
     };
   }
 }
-export class VHostNodeModel extends NodeModel {
-  constructor(data: VHostNodeData) {
+
+export class VHostNodeModel extends NodeModel<"vhost"> {
+  constructor(data: CommonNodeData<"vhost">) {
     super(data);
-    this.type = "vhost";
   }
 }
+
 export class EdgeModel {
   public id: string;
-  public sourceId: string;
-  public targetId: string;
-  public controlPoints: { x: number; y: number }[];
+  public src: string;
+  public tgt: string;
+  public controlPoints: Point[];
+
   constructor(data: EdgeData) {
     this.id = data.id;
-    this.sourceId = (data as any).src || data.src;
-    this.targetId = (data as any).tgt || data.tgt;
-    this.controlPoints = (data as any).cps || data.controlPoints || [];
+    this.src = data.src;
+    this.tgt = data.tgt;
+    this.controlPoints = data.controlPoints || [];
   }
   serialize() {
     return {
       id: this.id,
-      src: this.sourceId,
-      tgt: this.targetId,
+      src: this.src,
+      tgt: this.tgt,
       cps: this.controlPoints,
     };
   }
 }
+
 export class NodeFactory {
-  static create(data: CommonNodeData) {
+  static create(data: CommonNodeData): CommonNodeModel {
     return data.type === "vhost"
       ? new VHostNodeModel(data as VHostNodeData)
       : new NodeModel(data);
   }
 }
 
+// ── Observer Pattern ──
 export class EventEmitter {
   public listeners: { [event: string]: Function[] } = {};
   on(event: string, cb: Function) {
@@ -160,151 +187,230 @@ export class EventEmitter {
       this.listeners[event] = this.listeners[event].filter((c) => c !== cb);
   }
   emit(event: string, data?: any) {
-    if (this.listeners[event]) this.listeners[event].forEach((cb) => cb(data));
+    if (this.listeners[event]) {
+      console.log("on", event, data);
+      this.listeners[event].forEach((cb) => cb(data));
+    }
   }
 }
 
+// ── Command Pattern ──
 export class Command {
-  execute() {}
-  undo() {}
+  execute(_?: boolean) {}
+  undo(_?: boolean) {}
 }
+
 export class AddNodeCmd extends Command {
-  constructor(
-    public state: any,
-    public node: any,
-  ) {
+  public state: DiagramState;
+  public node: CommonNodeModel;
+
+  constructor(state: DiagramState, node: CommonNodeModel) {
     super();
+    this.state = state;
+    this.node = node;
   }
-  execute() {
-    this.state.addNode(this.node);
+  execute(batch: boolean = false) {
+    this.state.addNode(this.node, batch);
   }
-  undo() {
-    this.state.removeNode(this.node.id);
+  undo(batch: boolean = false) {
+    this.state.removeNode(this.node.id, batch);
   }
 }
+
 export class RemoveNodeCmd extends Command {
-  public node: any;
-  public edges: any[];
-  constructor(
-    public state: any,
-    public nodeId: string,
-  ) {
+  public node: CommonNodeModel;
+  public edges: EdgeModel[];
+  public state: DiagramState;
+  public nodeId: string;
+  public history: HistoryManager;
+
+  constructor(state: DiagramState, nodeId: string, history: HistoryManager) {
     super();
+    this.state = state;
+    this.nodeId = nodeId;
+    this.history = history;
+
     this.node = state.getNode(nodeId);
     this.edges = state
       .getEdges()
-      .filter((e: any) => e.sourceId === nodeId || e.targetId === nodeId)
+      .filter((e: any) => e.src === nodeId || e.tgt === nodeId)
       .map((e: any) => e.serialize());
   }
-  execute() {
-    this.edges.forEach((e: any) => this.state.removeEdge(e.id));
-    this.state.removeNode(this.nodeId);
+  execute(batch: boolean = false) {
+    const cmds: Command[] = [];
+    cmds.push(
+      ...this.edges.map((e: any) => new RemoveEdgeCmd(this.state, e.id)),
+    );
+    if (this.node && this.node.type === "vhost")
+      cmds.push(
+        ...this.state
+          .getNodes()
+          .filter((n) => n.vhostId === this.nodeId)
+          .map(
+            (n) =>
+              new UpdateNodeCmd(this.state, n.id as string, {
+                vhostId: null,
+              }),
+          ),
+      );
+    cmds.push(new RemoveNodeCmd(this.state, this.nodeId, this.history));
+    if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
+
+    // cmds.forEach((c) => c.execute(true));
   }
-  undo() {
-    this.state.addNode(this.node);
-    this.edges.forEach((e: any) => this.state.addEdge(new EdgeModel(e)));
-  }
-}
-export class UpdateNodeCmd extends Command {
-  constructor(
-    public state: any,
-    public nodeId: string,
-    public oldData: any,
-    public newData: any,
-  ) {
-    super();
-  }
-  execute() {
-    this.state.updateNode(this.nodeId, this.newData);
-  }
-  undo() {
-    this.state.updateNode(this.nodeId, this.oldData);
-  }
-}
-export class AddEdgeCmd extends Command {
-  constructor(
-    public state: any,
-    public edge: any,
-  ) {
-    super();
-  }
-  execute() {
-    this.state.addEdge(this.edge);
-  }
-  undo() {
-    this.state.removeEdge(this.edge.id);
-  }
-}
-export class RemoveEdgeCmd extends Command {
-  public edge: any;
-  constructor(
-    public state: any,
-    public edgeId: string,
-  ) {
-    super();
-    this.edge = state.getEdge(edgeId);
-  }
-  execute() {
-    this.state.removeEdge(this.edgeId);
-  }
-  undo() {
-    if (this.edge) this.state.addEdge(this.edge);
-  }
-}
-export class BatchCmd extends Command {
-  constructor(public cmds: Command[]) {
-    super();
-  }
-  execute() {
-    this.cmds.forEach((c) => c.execute());
-  }
-  undo() {
-    [...this.cmds].reverse().forEach((c) => c.undo());
+  undo(batch: boolean = false) {
+    const cmds: Command[] = [];
+    cmds.push(
+      new AddNodeCmd(this.state, this.node),
+      ...this.edges.map(
+        (e: any) => new AddEdgeCmd(this.state, new EdgeModel(e)),
+      ),
+    );
+    cmds.forEach((c) => c.execute(true));
   }
 }
 
+export class UpdateNodeCmd extends Command {
+  public state: DiagramState;
+  public nodeId: string;
+  public oldData: Partial<CommonNodeData> = {};
+  public newData: Partial<CommonNodeData>;
+
+  constructor(
+    state: DiagramState,
+    nodeId: string,
+    newData: Partial<CommonNodeData>,
+  ) {
+    super();
+    this.state = state;
+    this.nodeId = nodeId;
+    this.newData = newData;
+  }
+  execute(batch: boolean = false) {
+    this.oldData = { ...this.state.getNode(this.nodeId) };
+    this.state.updateNode(this.nodeId, this.newData, batch);
+  }
+  undo(batch: boolean = false) {
+    this.state.updateNode(this.nodeId, this.oldData, batch);
+  }
+}
+
+export class AddEdgeCmd extends Command {
+  public state: DiagramState;
+  public edge: EdgeModel;
+
+  constructor(state: DiagramState, edge: EdgeModel) {
+    super();
+    this.state = state;
+    this.edge = edge;
+  }
+  execute(batch: boolean = false) {
+    this.state.addEdge(this.edge, batch);
+  }
+  undo(batch: boolean = false) {
+    this.state.removeEdge(this.edge.id, batch);
+  }
+}
+
+export class RemoveEdgeCmd extends Command {
+  public state: DiagramState;
+  public edgeId: string;
+  public edge: EdgeModel;
+
+  constructor(state: DiagramState, edgeId: EdgeModel["id"]) {
+    super();
+    this.state = state;
+    this.edgeId = edgeId;
+    this.edge = state.getEdge(edgeId);
+  }
+  execute(batch: boolean = false) {
+    this.state.removeEdge(this.edgeId, batch);
+  }
+  undo(batch: boolean = false) {
+    if (this.edge) this.state.addEdge(this.edge, batch);
+  }
+}
+
+export class BatchCmd extends Command {
+  public cmds: Command[];
+  public state: DiagramState;
+
+  constructor(cmds: Command[], state: DiagramState) {
+    super();
+    this.cmds = cmds;
+    this.state = state;
+  }
+  execute() {
+    this.cmds.forEach((c) => c.execute(true));
+    this.state.emit("change", { type: "batch", cmds: this.cmds });
+  }
+  undo() {
+    [...this.cmds].reverse().forEach((c) => c.undo(true));
+    this.state.emit("change", { type: "batchUndo", cmds: this.cmds });
+  }
+}
+
+// ── 2. Core Managers ──
 export class DiagramState extends EventEmitter {
-  public nodes = new Map<string, any>();
-  public edges = new Map<string, any>();
-  public uid = 0;
+  public nodes: Map<string, CommonNodeModel>;
+  public edges: Map<string, EdgeModel>;
+  public uid: number = 0;
+
+  constructor() {
+    super();
+    this.nodes = new Map();
+    this.edges = new Map();
+    this.uid = 0;
+  }
+
   generateId(prefix = "n") {
     this.uid++;
     return `${prefix}${this.uid}`;
   }
-  addNode(node: any) {
+  addNode(node: CommonNodeModel, bulk: boolean = false) {
     this.nodes.set(node.id, node);
-    this.emit("change", { type: "addNode", node });
+    if (!bulk) {
+      this.emit("change", { type: "addNode", node });
+    }
   }
-  removeNode(id: string) {
+  removeNode(id: string, bulk: boolean = false) {
     this.nodes.delete(id);
-    this.emit("change", { type: "removeNode", id });
+    if (!bulk) {
+      this.emit("change", { type: "removeNode", id });
+    }
   }
-  updateNode(id: string, data: any) {
-    const node = this.nodes.get(id);
+  updateNode(id: string, data: Partial<NodeData>, bulk: boolean = false) {
+    const node = this.nodes.get(id)!;
     if (node) {
       const oldData = { ...node };
       Object.assign(node, data);
-      this.emit("change", { type: "updateNode", node, oldData });
+      if (!bulk) {
+        this.emit("change", { type: "updateNode", node, oldData });
+      }
     }
   }
   getNode(id: string) {
-    return this.nodes.get(id); 
+    return this.nodes.get(id)!;
   }
-  getNodes() {
+  getNodes(): CommonNodeModel[] {
     return Array.from(this.nodes.values());
   }
-  addEdge(edge: any) {
+  addEdge(edge: EdgeModel, bulk: boolean = false) {
     this.edges.set(edge.id, edge);
-    this.emit("change", { type: "addEdge", edge });
+    if (!bulk) {
+      this.emit("change", { type: "addEdge", edge });
+    }
   }
-  removeEdge(id: string) {
+  removeEdge(id: string, bulk: boolean = false) {
     this.edges.delete(id);
-    this.emit("change", { type: "removeEdge", id });
+    if (!bulk) {
+      this.emit("change", { type: "removeEdge", id });
+    }
   }
   getEdge(id: string) {
-    return this.edges.get(id);
+    return this.edges.get(id)!;
   }
-  getEdges() {
+  getEdges(): EdgeModel[] {
     return Array.from(this.edges.values());
   }
   clear() {
@@ -318,12 +424,12 @@ export class DiagramState extends EventEmitter {
     if (data.nodes)
       data.nodes.forEach((n) => {
         const node = NodeFactory.create(n);
-        this.nodes.set(node.id as string, node);
+        this.addNode(node, true);
       });
     if (data.edges)
       data.edges.forEach((e) => {
         const edge = new EdgeModel(e);
-        this.edges.set(edge.id, edge);
+        this.addEdge(edge, true);
       });
     this.emit("change", { type: "load" });
   }
@@ -331,8 +437,16 @@ export class DiagramState extends EventEmitter {
 
 export class HistoryManager extends EventEmitter {
   public stack: Command[] = [];
-  public currentIndex = -1;
-  public isUndoing = false;
+  public currentIndex: number = -1;
+  public isUndoing: boolean = false;
+
+  constructor() {
+    super();
+    this.stack = [];
+    this.currentIndex = -1;
+    this.isUndoing = false;
+  }
+
   execute(cmd: Command) {
     if (!this.isUndoing) {
       this.stack = this.stack.slice(0, this.currentIndex + 1);
@@ -343,7 +457,7 @@ export class HistoryManager extends EventEmitter {
         this.stack.shift();
         this.currentIndex--;
       }
-      this.emit("change");
+      this.emit("change", { type: "history do" });
     }
   }
   undo() {
@@ -352,7 +466,7 @@ export class HistoryManager extends EventEmitter {
       this.stack[this.currentIndex].undo();
       this.currentIndex--;
       this.isUndoing = false;
-      this.emit("change");
+      this.emit("change", { type: "history undo" });
     }
   }
   redo() {
@@ -361,7 +475,7 @@ export class HistoryManager extends EventEmitter {
       this.currentIndex++;
       this.stack[this.currentIndex].execute();
       this.isUndoing = false;
-      this.emit("change");
+      this.emit("change", { type: "history redo" });
     }
   }
   canUndo() {
@@ -373,19 +487,30 @@ export class HistoryManager extends EventEmitter {
   reset() {
     this.stack = [];
     this.currentIndex = -1;
-    this.emit("change");
+    this.emit("change", { type: "history reset" });
   }
 }
 
 export class Viewport {
-  public scale = 1;
-  public panX = 40;
-  public panY = 40;
+  public canvasEl: HTMLDivElement;
+  public worldEl: HTMLDivElement;
+  public zoomLabelEl: HTMLDivElement;
+  public scale: number = 1;
+  public panX: number = 40;
+  public panY: number = 40;
+
   constructor(
-    public canvasEl: HTMLDivElement,
-    public worldEl: HTMLDivElement,
-    public zoomLabelEl: HTMLDivElement,
-  ) {}
+    canvasEl: HTMLDivElement,
+    worldEl: HTMLDivElement,
+    zoomLabelEl: HTMLDivElement,
+  ) {
+    this.canvasEl = canvasEl;
+    this.worldEl = worldEl;
+    this.zoomLabelEl = zoomLabelEl;
+    this.scale = 1;
+    this.panX = 40;
+    this.panY = 40;
+  }
   screenToWorld(sx: number, sy: number) {
     return {
       x: (sx - this.panX) / this.scale,
@@ -413,7 +538,7 @@ export class Viewport {
     this.worldEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.scale})`;
     this.zoomLabelEl.textContent = Math.round(this.scale * 100) + "%";
   }
-  fitToNodes(nodes: any[]) {
+  fitToNodes(nodes: CommonNodeModel[]) {
     if (!nodes || nodes.length === 0) return;
     let minX = Infinity,
       minY = Infinity,
@@ -425,9 +550,12 @@ export class Viewport {
       maxX = Math.max(maxX, n.x + n.w);
       maxY = Math.max(maxY, n.y + n.h);
     });
-    const pad = 60,
-      cw = this.canvasEl.clientWidth || 1200,
-      ch = this.canvasEl.clientHeight || 700;
+    const pad = 60;
+    const cw = this.canvasEl.clientWidth || 1200;
+    const ch = this.canvasEl.clientHeight || 700;
+    // const contentW = maxX - minX + 120;
+    // const contentH = maxY - minY + 120;
+    // const newScale = Math.min(1, Math.min(cw / contentW, ch / contentH));
     const newScale = Math.min(
       1,
       Math.min(cw / (maxX - minX + pad * 2), ch / (maxY - minY + pad * 2)),
@@ -440,29 +568,46 @@ export class Viewport {
 }
 
 export class SelectionManager extends EventEmitter {
-  public selectedIds = new Set<string>();
-  public keyboardNavId: string | null = null;
-  public lockedPathId: string | null = null;
+  public selectedIds: Set<string>;
+  public keyboardNavId: string | null;
+  public lockedPathId: string | null;
+
+  constructor() {
+    super();
+    this.selectedIds = new Set();
+    this.keyboardNavId = null;
+    this.lockedPathId = null;
+  }
+
   select(id: string, additive = false) {
     if (!additive) this.selectedIds.clear();
     this.selectedIds.add(id);
     this.keyboardNavId = id;
-    this.emit("change");
+    this.emit("change", {
+      type: "selection",
+      selectedIds: Array.from(this.selectedIds),
+    });
   }
   deselect(id: string) {
     this.selectedIds.delete(id);
-    this.emit("change");
+    this.emit("change", {
+      type: "unselection",
+      unselectedIds: Array.from(this.selectedIds),
+    });
   }
   clear() {
     this.selectedIds.clear();
     this.keyboardNavId = null;
     this.lockedPathId = null;
-    this.emit("change");
+    this.emit("change", { type: "clearSelection" });
   }
   toggle(id: string) {
     if (this.selectedIds.has(id)) this.selectedIds.delete(id);
     else this.selectedIds.add(id);
-    this.emit("change");
+    this.emit("change", {
+      type: "selection",
+      selectedIds: Array.from(this.selectedIds),
+    });
   }
   getSelected() {
     return Array.from(this.selectedIds);
@@ -473,15 +618,21 @@ export class SelectionManager extends EventEmitter {
 }
 
 export class VHostManager extends EventEmitter {
-  public currentFilter = "all";
-  constructor(public state: DiagramState) {
+  public state: DiagramState;
+  public currentFilter: string;
+  public history: HistoryManager;
+
+  constructor(state: DiagramState, history: HistoryManager) {
     super();
+    this.state = state;
+    this.history = history;
+    this.currentFilter = "all";
   }
   setFilter(filterId: string) {
     this.currentFilter = filterId;
-    this.emit("change");
+    this.emit("change", { type: "vhostFilter", filterId });
   }
-  reassignNode(node: any) {
+  reassignNode(node: CommonNodeModel) {
     if (node.type === "vhost" || node.type === "separator") return;
     const center = new NodeModel(node).getCenter();
     const vhosts = this.state.getNodes().filter((n: any) => n.type === "vhost");
@@ -513,50 +664,64 @@ export class VHostManager extends EventEmitter {
       newVhostId = closest;
     }
     if (newVhostId && newVhostId !== node.vhostId) {
-      this.severCrossVHostEdges(node.id as string, newVhostId as string);
-      this.state.updateNode(node.id as string, { vhostId: newVhostId });
+      const cmds: Command[] = [];
+      cmds.push(
+        ...this.severCrossVHostEdges(
+          node.id as string,
+          newVhostId as string,
+        ).map((id) => new RemoveEdgeCmd(this.state, id)),
+        new UpdateNodeCmd(this.state, node.id as string, {
+          vhostId: newVhostId,
+        }),
+      );
+      this.history.execute(new BatchCmd(cmds, this.state));
     }
   }
   severCrossVHostEdges(nodeId: string, newVhostId: string) {
     const toRemove: string[] = [];
     this.state.getEdges().forEach((e: any) => {
-      if (e.sourceId === nodeId) {
-        const tgt = this.state.getNode(e.targetId);
+      if (e.src === nodeId) {
+        const tgt = this.state.getNode(e.tgt);
         if (tgt && tgt.vhostId !== newVhostId) toRemove.push(e.id);
-      } else if (e.targetId === nodeId) {
-        const src = this.state.getNode(e.sourceId);
+      } else if (e.tgt === nodeId) {
+        const src = this.state.getNode(e.src);
         if (src && src.vhostId !== newVhostId) toRemove.push(e.id);
       }
     });
-    toRemove.forEach((id) => this.state.removeEdge(id));
+    return toRemove;
   }
 }
 
 export class ConnectionManager extends EventEmitter {
-  public isConnecting = false;
-  public sourceId: string | null = null;
-  constructor(
-    public state: DiagramState,
-    public vhostManager: VHostManager,
-  ) {
+  public state: DiagramState;
+  public vhostManager: VHostManager;
+  public isConnecting: boolean;
+  public src: string | null;
+  public tgt: string | null = null;
+
+  constructor(state: DiagramState, vhostManager: VHostManager) {
     super();
+    this.state = state;
+    this.vhostManager = vhostManager;
+    this.isConnecting = false;
+    this.src = null;
   }
-  start(sourceId: string) {
+  start(src: string) {
     this.isConnecting = true;
-    this.sourceId = sourceId;
-    this.emit("change");
+    this.src = src;
+    this.emit("change", { type: "connectionStart", src });
   }
   cancel() {
     this.isConnecting = false;
-    this.sourceId = null;
-    this.emit("change");
+    this.src = null;
+    this.emit("change", { type: "connectionCancel" });
   }
   validateAndCreate(targetId: string) {
-    if (!this.isConnecting || !this.sourceId || this.sourceId === targetId) {
+    if (!this.isConnecting || !this.src || this.src === targetId) {
       this.cancel();
       return null;
     }
-    const src = this.state.getNode(this.sourceId),
+    const src = this.state.getNode(this.src),
       tgt = this.state.getNode(targetId);
     if (
       src &&
@@ -566,18 +731,17 @@ export class ConnectionManager extends EventEmitter {
       src.vhostId !== tgt.vhostId
     ) {
       this.cancel();
-      return "vhost_mismatch";
+      this.emit("change", { type: "connectionError", error: "vhost_mismatch" });
+      return null;
     }
     if (
       !this.state
         .getEdges()
-        .some(
-          (e: any) => e.sourceId === this.sourceId && e.targetId === targetId,
-        )
+        .some((e) => e.src === this.src && e.tgt === targetId)
     ) {
       const edge = new EdgeModel({
         id: this.state.generateId("e"),
-        src: this.sourceId,
+        src: this.src,
         tgt: targetId,
         cps: [],
       });
@@ -590,15 +754,30 @@ export class ConnectionManager extends EventEmitter {
 }
 
 export class GraphUtils {
+  static bfsUp(state: DiagramState, startIds: string[]) {
+    const visited = new Set(startIds);
+    const queue = [...startIds];
+    while (queue.length) {
+      const cur = queue.shift();
+      state.getEdges().forEach((e) => {
+        if (e.tgt === cur && !visited.has(e.src)) {
+          visited.add(e.src);
+          queue.push(e.src);
+        }
+      });
+    }
+    return visited;
+  }
+
   static bfsDown(state: DiagramState, startIds: string[]) {
     const visited = new Set(startIds),
       queue = [...startIds];
     while (queue.length) {
       const cur = queue.shift();
       state.getEdges().forEach((e: any) => {
-        if (e.sourceId === cur && !visited.has(e.targetId)) {
-          visited.add(e.targetId);
-          queue.push(e.targetId);
+        if (e.src === cur && !visited.has(e.tgt)) {
+          visited.add(e.tgt);
+          queue.push(e.tgt);
         }
       });
     }
@@ -607,14 +786,14 @@ export class GraphUtils {
   static predecessors(state: DiagramState, id: string) {
     return state
       .getEdges()
-      .filter((e: any) => e.targetId === id)
-      .map((e: any) => e.sourceId);
+      .filter((e: any) => e.tgt === id)
+      .map((e: any) => e.src);
   }
   static successors(state: DiagramState, id: string) {
     return state
       .getEdges()
-      .filter((e: any) => e.sourceId === id)
-      .map((e: any) => e.targetId);
+      .filter((e: any) => e.src === id)
+      .map((e: any) => e.tgt);
   }
   static bindingMatchesRoutingKey(rkStr: string, bpStr: string) {
     const rk = rkStr.toLowerCase().split("."),
@@ -649,8 +828,8 @@ export class GraphUtils {
         this.successors(state, pubId).forEach((exId) => {
           const matched = state
             .getEdges()
-            .filter((e: any) => e.sourceId === exId)
-            .map((e: any) => e.targetId)
+            .filter((e: any) => e.src === exId)
+            .map((e: any) => e.tgt)
             .filter((id: string) => {
               const bn = state.getNode(id);
               return (
@@ -747,21 +926,32 @@ export class GraphUtils {
       return highlighted;
     }
     state.getEdges().forEach((e: any) => {
-      if (e.sourceId === startId) highlighted.add(e.targetId);
-      if (e.targetId === startId) highlighted.add(e.sourceId);
+      if (e.src === startId) highlighted.add(e.tgt);
+      if (e.tgt === startId) highlighted.add(e.src);
     });
     return highlighted;
   }
 }
 
 export class LayoutManager {
+  public state: DiagramState;
+  public history: HistoryManager;
+  public viewport: Viewport;
+  public vhostManager: VHostManager;
+
   constructor(
-    public state: DiagramState,
-    public history: HistoryManager,
-    public viewport: Viewport,
-    public vhostManager: VHostManager,
-  ) {}
+    state: DiagramState,
+    history: HistoryManager,
+    viewport: Viewport,
+    vhostManager: VHostManager,
+  ) {
+    this.state = state;
+    this.history = history;
+    this.viewport = viewport;
+    this.vhostManager = vhostManager;
+  }
   equalizeAndNormalize() {
+    const cmds: Command[] = [];
     const colMap: Record<string, string> = {
       msg: "message",
       pub: "publisher",
@@ -772,13 +962,13 @@ export class LayoutManager {
     };
     const ROW_GAP = 30,
       TOP_PAD = 40;
-    const cols: Record<string, any[]> = {};
+    const cols: Partial<Record<keyof typeof X_POS, CommonNodeData[]>> = {};
     (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
       cols[k] = this.state
         .getNodes()
-        .filter((n: any) => n.type === colMap[k] && n.type !== "separator")
+        .filter((n) => n.type === colMap[k as string] && n.type !== "separator")
         .sort((a, b) => a.y - b.y);
-      cols[k].forEach((n: any) => {
+      cols[k].forEach((n: CommonNodeData) => {
         const d = DEFAULTS[n.type];
         if (d) {
           n.w = d.w;
@@ -786,15 +976,31 @@ export class LayoutManager {
           n.x = X_POS[k];
         }
       });
+      cols[k].forEach((n: CommonNodeData) => {
+        cmds.push(
+          new UpdateNodeCmd(this.state, n.id, {
+            x: n.x,
+            y: n.y,
+            w: n.w,
+            h: n.h,
+          }),
+        );
+      });
     });
-    const colPackedH = (arr: any[]) =>
+    const colPackedH: (arr: CommonNodeData[]) => number = (
+      arr: CommonNodeData[],
+    ) =>
       arr.length
         ? arr.reduce((s, n) => s + n.h, 0) + ROW_GAP * (arr.length - 1)
         : 0;
-    const maxH = Math.max(...Object.values(cols).map(colPackedH), 100);
-    const cmds: Command[] = [];
+    const maxH = Math.max(
+      ...Object.values(cols)
+        .filter((e) => e != null)
+        .map(colPackedH),
+      100,
+    );
     Object.keys(cols).forEach((k) => {
-      const arr = cols[k] || [];
+      const arr = cols[k as keyof typeof cols] || [];
       const c = arr.length;
       if (c !== 0) {
         if (c === 1) arr[0].y = TOP_PAD + (maxH - arr[0].h) / 2;
@@ -802,14 +1008,14 @@ export class LayoutManager {
           arr.forEach((n, index) => {
             n.y = TOP_PAD + index * (maxH / (c - 1)) - n.h / 2;
           });
-        arr.forEach((n: any) =>
+        arr.forEach((n: CommonNodeData) =>
           cmds.push(
-            new UpdateNodeCmd(
-              this.state,
-              n.id,
-              {},
-              { x: n.x, y: n.y, w: n.w, h: n.h },
-            ),
+            new UpdateNodeCmd(this.state, n.id, {
+              x: n.x,
+              y: n.y,
+              w: n.w,
+              h: n.h,
+            }),
           ),
         );
       }
@@ -821,7 +1027,7 @@ export class LayoutManager {
         sep.h = maxH + 80;
         sep.y = TOP_PAD - 40;
         cmds.push(
-          new UpdateNodeCmd(this.state, sep.id, {}, { h: sep.h, y: sep.y }),
+          new UpdateNodeCmd(this.state, sep.id, { h: sep.h, y: sep.y }),
         );
       });
     const vhosts = this.state.getNodes().filter((n: any) => n.type === "vhost");
@@ -844,57 +1050,47 @@ export class LayoutManager {
           maxY = Math.max(maxY, b.y + b.h);
         });
         cmds.push(
-          new UpdateNodeCmd(
-            this.state,
-            v.id,
-            {},
-            {
-              x: minX - 60,
-              y: minY - 60,
-              w: maxX - minX + 120,
-              h: maxY - minY + 120,
-            },
-          ),
+          new UpdateNodeCmd(this.state, v.id, {
+            x: minX - 60,
+            y: minY - 60,
+            w: maxX - minX + 120,
+            h: maxY - minY + 120,
+          }),
         );
       } else {
         cmds.push(
-          new UpdateNodeCmd(
-            this.state,
-            v.id,
-            {},
-            { w: 600, h: 400, x: -100, y: -100 },
-          ),
+          new UpdateNodeCmd(this.state, v.id, {
+            w: 600,
+            h: 400,
+            x: -100,
+            y: -100,
+          }),
         );
       }
     });
     if (vhosts && vhosts.length === 1) {
       const v = vhosts[0];
       cmds.push(
-        new UpdateNodeCmd(
-          this.state,
-          v.id,
-          {},
-          {
-            w: Math.max(v.w, 1200),
-            h: Math.max(v.h, 800),
-            x: Math.min(v.x, -100),
-            y: Math.min(v.y, -100),
-          },
-        ),
+        new UpdateNodeCmd(this.state, v.id, {
+          w: Math.max(v.w, 1200),
+          h: Math.max(v.h, 800),
+          x: Math.min(v.x, -100),
+          y: Math.min(v.y, -100),
+        }),
       );
     }
-    if (cmds.length > 0) this.history.execute(new BatchCmd(cmds));
+    if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
   }
   tidyDiagram() {
-    Object.keys(X_POS).forEach((k) => {
-      (X_POS as any)[k] = {
+    (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
+      X_POS[k] = {
         msg: -253,
         pub: 50,
         ex: 325,
         bi: 710,
         q: 995,
         con: 1500,
-      }[k as keyof typeof X_POS];
+      }[k];
     });
     this.equalizeAndNormalize();
     this.state.getEdges().forEach((e: any) => {
@@ -1283,21 +1479,25 @@ export class IOManager {
   }
 }
 
+// ── 3. View & Rendering ──
 export class Renderer {
   public inputHandler: any;
   public hoveredId: string | null = null;
   public _hoverRaf: number | null = null;
   public _hoverPendingId: string | null = null;
-
+  public history: HistoryManager;
+  
   constructor(
     public state: DiagramState,
     public selection: SelectionManager,
     public viewport: Viewport,
     public vhostManager: VHostManager,
+    history: HistoryManager
   ) {
     this.state.on("change", () => this.render());
     this.selection.on("change", () => this.updateSelection());
     this.vhostManager.on("change", () => this.render());
+    this.history = history;
   }
   buildShape(type: string, w: number, h: number, color: string) {
     const ns = "http://www.w3.org/2000/svg";
@@ -1489,7 +1689,7 @@ export class Renderer {
       del.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
         this.inputHandler.history.execute(
-          new RemoveNodeCmd(this.inputHandler.state, n.id),
+          new RemoveNodeCmd(this.inputHandler.state, n.id, this.history),
         );
       });
       handleContainer.appendChild(del);
@@ -1523,8 +1723,7 @@ export class Renderer {
     wrap.addEventListener("pointerenter", () => this.onHoverEnter(n.id));
     wrap.addEventListener("pointerleave", () => this.onHoverLeave());
     const worldEl = document.getElementById("world") as HTMLDivElement;
-    if (n.type === "vhost")
-      worldEl.insertBefore(wrap, worldEl.firstChild);
+    if (n.type === "vhost") worldEl.insertBefore(wrap, worldEl.firstChild);
     else worldEl.appendChild(wrap);
     if (this.selection.isSelected(n.id)) wrap.classList.add("selected");
     return wrap;
@@ -1550,8 +1749,8 @@ export class Renderer {
     const ns = "http://www.w3.org/2000/svg";
     const filter = this.vhostManager.currentFilter;
     this.state.getEdges().forEach((edge: any) => {
-      const src = this.state.getNode(edge.sourceId),
-        tgt = this.state.getNode(edge.targetId);
+      const src = this.state.getNode(edge.src),
+        tgt = this.state.getNode(edge.tgt);
       if (!src || !tgt) return;
       if (
         filter !== "all" &&
@@ -1644,6 +1843,7 @@ export class Renderer {
     this.state.getNodes().forEach((n: any) => {
       const el = document.getElementById(n.id);
       if (el) el.classList.remove("dimmed", "highlighted");
+      // if (el) el.classList.add("focused");
     });
     document.querySelectorAll(".edge-path").forEach((p) => {
       p.classList.remove("edge-dimmed", "edge-highlighted");
@@ -1657,19 +1857,19 @@ export class Renderer {
     if (this._hoverRaf) return;
     this._hoverRaf = requestAnimationFrame(() => {
       this._hoverRaf = null;
-      const targetId = this._hoverPendingId;
+      const tgt = this._hoverPendingId;
       this._hoverPendingId = null;
-      if (!targetId) return;
-      this.hoveredId = targetId;
+      if (!tgt) return;
+      this.hoveredId = tgt;
       if (
         this.selection.keyboardNavId &&
-        this.selection.keyboardNavId !== targetId
+        this.selection.keyboardNavId !== tgt
       ) {
         const prevEl = document.getElementById(this.selection.keyboardNavId);
         if (prevEl) prevEl.classList.remove("focused");
         this.selection.keyboardNavId = null;
       }
-      const connected = GraphUtils.getSmartConnected(this.state, targetId);
+      const connected = GraphUtils.getSmartConnected(this.state, tgt);
       const worldEl = document.getElementById("world");
       if (worldEl) worldEl.classList.add("hover-active");
       this.state.getNodes().forEach((node: any) => {
@@ -1690,7 +1890,7 @@ export class Renderer {
           .getEdges()
           .find((x: any) => x.id === (p as any).dataset.eid);
         if (!e) return;
-        const rel = connected.has(e.sourceId) && connected.has(e.targetId);
+        const rel = connected.has(e.src) && connected.has(e.tgt);
         p.classList.toggle("edge-dimmed", !rel);
         p.classList.toggle("edge-highlighted", rel);
       });
@@ -1722,7 +1922,7 @@ export class Renderer {
           .getEdges()
           .find((x: any) => x.id === (p as any).dataset.eid);
         if (!e) return;
-        const rel = connected.has(e.sourceId) && connected.has(e.targetId);
+        const rel = connected.has(e.src) && connected.has(e.tgt);
         p.classList.toggle("edge-dimmed", !rel);
         p.classList.toggle("edge-highlighted", rel);
       });
@@ -1757,7 +1957,7 @@ export class InputHandler {
   public navRepeatTimeout: any = null;
   public navRepeatInterval: any = null;
   public moveRafId: any = null;
-  public dragType: string | null = null;
+  public dragType: KnownNodeType | "vhost" | null = null;
   public didMove = false;
   public dragGhost: HTMLDivElement | null = null;
 
@@ -1787,7 +1987,8 @@ export class InputHandler {
       .forEach((btn) => {
         btn.addEventListener("pointerdown", (e: PointerEvent) => {
           if (e.button !== 0 && e.pointerType === "mouse") return;
-          this.dragType = btn.dataset.blockType || null;
+          this.dragType =
+            (btn.dataset.blockType as KnownNodeType | "vhost") || null;
           this.didMove = false;
           btn.classList.add("dragging");
           this.dragGhost = document.createElement("div");
@@ -1814,10 +2015,12 @@ export class InputHandler {
           }
           if (!this.didMove) {
             this.dragType = null;
-            requestAnimationFrame(() =>
-              this.uiManager.addNode(
-                this.dragType || btn.dataset.blockType || "",
-              ),
+            requestAnimationFrame(
+              () =>
+                this.dragType &&
+                this.uiManager.addNode(
+                  this.dragType || btn.dataset.blockType || "",
+                ),
             );
             return;
           }
@@ -1889,8 +2092,11 @@ export class InputHandler {
     }
     this.renderer.clearHoverState();
   }
+  // represents the start of a drag on a node, edge, or empty canvas. handles selection logic and initiates drag state
   onNodeDown(e: PointerEvent, id: string) {
+    // ignore right click for mouse, but allow all touches (including stylus pen right click)
     if (e.button !== 0) return;
+    // for touch, if not already connecting or panning, start dragging immediately without changing selection (to allow quick dragging from sidebar)
     if (
       e.pointerType === "touch" &&
       !this.connectionManager.isConnecting &&
@@ -1901,24 +2107,32 @@ export class InputHandler {
       this.dragId = id;
       return;
     }
+    // for mouse, always handle selection on pointer down, and then decide whether to start dragging or panning
     e.stopPropagation();
     this.dragMoved = false;
     this.clearActiveInteractions();
     if (e.shiftKey || e.ctrlKey) {
       const nodeEl = document.getElementById(id);
+      // toggle selection of the node
       if (nodeEl) {
         if (this.selection.isSelected(id)) {
+          // if already selected, deselect it
           nodeEl.classList.remove("selected");
           this.selection.deselect(id);
         } else {
+          // if not selected, select it
           nodeEl.classList.add("selected");
           this.selection.select(id, true);
         }
       }
     }
+    // if not holding shift or ctrl, select the node if it's not already the only selected node
     if (!this.selection.isSelected(id)) this.selection.select(id);
+    // if the node is already the only selected node, do nothing (prevents deselecting and reselecting the same node which can cause issues with some interactions)
     else if (this.selection.getSelected().length === 1)
       this.uiManager.updatePanel();
+
+    // if pan tool is active, start panning instead of dragging the node
     if (this.isPanActive()) {
       this.panning = true;
       this.panStart = {
@@ -1931,11 +2145,15 @@ export class InputHandler {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       return;
     }
+
+    // if already connecting, allow dragging the node without changing selection (to allow quick dragging of new nodes onto connections)
     if (this.connectionManager.isConnecting) {
       this.dragId = id;
       return;
     }
     this.dragId = id;
+
+    // store the offset of the pointer from the top-left corner of each selected node, to allow smooth dragging without jumpiness
     this.selection.getSelected().forEach((selId) => {
       const node = this.state.getNode(selId);
       if (node)
@@ -1982,6 +2200,7 @@ export class InputHandler {
   }
   onCanvasDown(e: PointerEvent) {
     this.renderer.clearHoverState();
+    // middle click or left click + alt or when pan tool is active
     if (
       e.button === 1 ||
       (e.button === 0 && (e.altKey || this.isPanActive()))
@@ -1997,6 +2216,7 @@ export class InputHandler {
       e.preventDefault();
       return;
     }
+    // only start selection box if clicked on empty area, not on nodes or edges
     if (e.button === 0) {
       const canvas = document.getElementById("canvas") as HTMLElement;
       const isEmpty =
@@ -2020,10 +2240,7 @@ export class InputHandler {
           e.preventDefault();
           return;
         }
-        if (
-          this.connectionManager.isConnecting &&
-          this.connectionManager.sourceId
-        )
+        if (this.connectionManager.isConnecting && this.connectionManager.src)
           this.connectionManager.cancel();
         else this.selection.clear();
       }
@@ -2041,6 +2258,7 @@ export class InputHandler {
     );
   }
   onPointerMove(e: PointerEvent) {
+    // if selection box is active, update its size and the selection of nodes within it
     if (this.selStart && !this.panning) {
       const rect = (
         document.getElementById("canvas") as HTMLElement
@@ -2072,9 +2290,11 @@ export class InputHandler {
         el.classList.toggle("selected", intersects);
         if (intersects) this.selection.selectedIds.add(n.id);
       });
-      this.selection.emit("change");
+      this.selection.emit("change", { type: "selectionBox", box: { left, top, width, height } });
       return;
     }
+
+    // if dragging a control point of an edge, update the position of that control point (and create it if it doesn't exist yet because we just started dragging)
     if (this.pathDragState) {
       e.preventDefault();
       if (
@@ -2093,6 +2313,7 @@ export class InputHandler {
           .getEdges()
           .find((x: any) => x.id === this.pathDragState.edgeId);
         if (!edgeObj) return;
+
         if (this.pathDragState.spawned) {
           if (edgeObj.controlPoints[this.pathDragState.cpIdx] !== undefined)
             edgeObj.controlPoints[this.pathDragState.cpIdx] = { x: wx, y: wy };
@@ -2108,6 +2329,8 @@ export class InputHandler {
       }
       return;
     }
+
+    // if middle-click dragging or space+left-click dragging, pan the viewport
     if (this.panning) {
       this.viewport.pan(
         e.clientX - this.panStart.x - this.viewport.panX,
@@ -2115,6 +2338,8 @@ export class InputHandler {
       );
       return;
     }
+
+    // if dragging a rotate handle, calculate the new rotation based on the angle between the center of the node and the current pointer position, and update the node's rotation 
     if (this.rotId) {
       this.dragMoved = true;
       const n = this.state.getNode(this.rotId);
@@ -2125,16 +2350,11 @@ export class InputHandler {
       const a = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
       let r = this.rotStart.startRot + (a - this.rotStart.startAngle);
       if ((e as MouseEvent).shiftKey) r = Math.round(r / 15) * 15;
-      this.history.execute(
-        new UpdateNodeCmd(
-          this.state,
-          this.rotId,
-          { rotation: n.rotation },
-          { rotation: Math.round(r) },
-        ),
-      );
+      
       return;
     }
+
+    // if dragging a resize handle, calculate the new width and height based on the distance dragged from the original pointer down position, and update the node's size
     if (this.resId) {
       this.dragMoved = true;
       const n = this.state.getNode(this.resId);
@@ -2148,14 +2368,15 @@ export class InputHandler {
         newData.w = Math.max(60, this.resStart.w + dx);
         newData.h = Math.max(30, this.resStart.h + dy);
       }
-      this.history.execute(
-        new UpdateNodeCmd(this.state, this.resId, { w: n.w, h: n.h }, newData),
-      );
+      this.state.updateNode(this.resId, newData, true);
+      // this.history.execute(new UpdateNodeCmd(this.state, this.resId, newData));
       return;
     }
+
+    // if dragging a node, update the position of all selected nodes based on the distance dragged from the original pointer down position, maintaining the offset of the pointer from each node to allow smooth dragging without jumpiness. if currently connecting, also update the potential connection line to follow the dragged node
     if (this.dragId && !this.connectionManager.isConnecting) {
       this.dragMoved = true;
-      const cmds: Command[] = [];
+      // const cmds: Command[] = [];
       this.selection.getSelected().forEach((id) => {
         const node = this.state.getNode(id);
         if (node) {
@@ -2166,30 +2387,29 @@ export class InputHandler {
               y:
                 (e.clientY - this.viewport.panY) / this.viewport.scale - node.y,
             };
-          cmds.push(
-            new UpdateNodeCmd(
-              this.state,
-              id,
-              { x: node.x, y: node.y },
-              {
-                x:
-                  (e.clientX - this.viewport.panX) / this.viewport.scale -
-                  (node as any).dragOffset.x,
-                y:
-                  (e.clientY - this.viewport.panY) / this.viewport.scale -
-                  (node as any).dragOffset.y,
-              },
-            ),
-          );
+          // cmds.push(
+            this.state.updateNode(id, {
+              x:
+                (e.clientX - this.viewport.panX) / this.viewport.scale -
+                (node as any).dragOffset.x,
+              y:
+                (e.clientY - this.viewport.panY) / this.viewport.scale -
+                (node as any).dragOffset.y,
+            }, true)
+          // );
         }
       });
-      if (cmds.length > 0) this.history.execute(new BatchCmd(cmds));
+      // if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
       return;
     }
   }
+
   onPointerUp(e: PointerEvent) {
+    // clear any active interactions (dragging, resizing, rotating, selection box)
     if (this.dragId || this.resId || this.rotId || this.pathDragState)
       this.renderer.clearHoverState();
+
+    // represents the end of dragging a control point of an edge. if it was moved enough to count as a drag, save the new position. if it was newly created for this drag and not moved enough to count as a drag, remove it
     if (this.pathDragState) {
       if (!this.pathDragState.spawned)
         this.history.execute(
@@ -2198,6 +2418,8 @@ export class InputHandler {
       this.pathDragState = null;
       return;
     }
+
+    // if selection box is active, clear it and finalize the selection of nodes within it 
     if (this.selStart && e.button === 0) {
       if (this.selBox) {
         this.selBox.remove();
@@ -2206,7 +2428,11 @@ export class InputHandler {
       this.selStart = null;
       return;
     }
+
+    // ignore if released a different button than we started dragging with (e.g. right click release after left click drag), 
     if (e.button !== 0 && e.button !== 1) return;
+
+    // if middle-click dragging or space+left-click dragging, end panning
     if (this.panning) {
       this.panning = false;
       (document.getElementById("canvas") as HTMLElement).classList.remove(
@@ -2216,28 +2442,36 @@ export class InputHandler {
       this.resId = null;
       return;
     }
+
+    // if dragging a rotate handle but didn't move enough to count as a drag, revert the rotation to avoid small accidental rotations from misclicks. otherwise save the new rotation
     if (this.rotId) {
       if (this.dragMoved)
-        this.history.execute(new UpdateNodeCmd(this.state, this.rotId, {}, {}));
+        this.history.execute(new UpdateNodeCmd(this.state, this.rotId, {}));
       this.rotId = null;
       return;
     }
+
+    // if dragging a resize handle but didn't move enough to count as a drag, revert the size to avoid small accidental resizes from misclicks. otherwise save the new size
     if (this.resId) {
       if (this.dragMoved)
-        this.history.execute(new UpdateNodeCmd(this.state, this.resId, {}, {}));
+        this.history.execute(new UpdateNodeCmd(this.state, this.resId, {}));
       this.resId = null;
       return;
     }
+
+    // if we were dragging to connect nodes and ended on another node, validate and create the connection if valid, otherwise cancel the connection. if we were dragging to connect nodes but ended on empty space, cancel the connection.
     if (this.connectionManager.isConnecting && this.dragId) {
       if (!this.dragMoved) {
         const res = this.connectionManager.validateAndCreate(this.dragId);
-        if (res === "vhost_mismatch")
+        if (!res)
           this.uiManager.toast("Cannot connect blocks in different vhosts!");
         else if (res) this.history.execute(new AddEdgeCmd(this.state, res));
       }
       this.dragId = null;
       return;
     }
+
+    // if dragging a node but didn't move enough to count as a drag, just select that node without changing the position. if we were dragging a node and did move it enough to count as a drag, save the new position. in either case, end the drag.
     if (this.dragId) {
       if (this.dragMoved) {
         if (this.connectionManager.isConnecting)
@@ -2253,6 +2487,8 @@ export class InputHandler {
       this.dragId = null;
     }
   }
+
+  
   onKeyDown(e: KeyboardEvent) {
     if (e.repeat) return;
     const typing =
@@ -2340,7 +2576,7 @@ export class InputHandler {
       this.selection
         .getSelected()
         .forEach((id) =>
-          this.history.execute(new RemoveNodeCmd(this.state, id)),
+          this.history.execute(new RemoveNodeCmd(this.state, id, this.history)),
         );
       this.selection.clear();
       return;
@@ -2476,12 +2712,12 @@ export class InputHandler {
             new UpdateNodeCmd(
               this.state,
               id,
-              { x: n.x, y: n.y },
+              // { x: n.x, y: n.y },
               { x: n.x + dx, y: n.y + dy },
             ),
           );
       });
-      if (cmds.length > 0) this.history.execute(new BatchCmd(cmds));
+      if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
     } else {
       let dir: string | null = null;
       if (dx !== 0 && dy !== 0)
@@ -2588,7 +2824,9 @@ export class InputHandler {
             );
             if (prevEl) prevEl.classList.remove("focused");
             this.selection.keyboardNavId = verticalCandidates[0].id;
-            const el = document.getElementById(this.selection.keyboardNavId ?? '');
+            const el = document.getElementById(
+              this.selection.keyboardNavId ?? "",
+            );
             if (el) el.classList.add("focused");
           }
         }
@@ -2843,9 +3081,7 @@ export class UIManager {
     html += `<div class="stat-section">Canvas</div><div class="stat-row"><span class="stat-label">Total blocks</span><span class="stat-val">${filteredNodes.filter((n: any) => n.type !== "separator" && n.type !== "vhost").length}</span></div>`;
     const filteredEdges = this.state
       .getEdges()
-      .filter(
-        (e: any) => filteredIds.has(e.sourceId) && filteredIds.has(e.targetId),
-      );
+      .filter((e: any) => filteredIds.has(e.src) && filteredIds.has(e.tgt));
     html += `<div class="stat-row"><span class="stat-label">Connections</span><span class="stat-val">${filteredEdges.length}</span></div>`;
     const contentEl = document.getElementById("stats-content");
     if (contentEl) contentEl.innerHTML = html;
@@ -2863,7 +3099,8 @@ export class UIManager {
     const titleEl = document.getElementById("panel-title");
     if (titleEl)
       titleEl.textContent = n.type.charAt(0).toUpperCase() + n.type.slice(1);
-    const f: Record<KnownNodeType, {label: boolean, sub: boolean, rotate: boolean, resize: boolean}> = {
+
+    const f: NodeProps = {
       message: { label: true, sub: false, rotate: true, resize: true },
       publisher: { label: true, sub: false, rotate: true, resize: true },
       exchange: { label: true, sub: false, rotate: true, resize: true },
@@ -2873,7 +3110,8 @@ export class UIManager {
       separator: { label: false, sub: false, rotate: false, resize: true },
       dlq: { label: false, sub: false, rotate: false, resize: true },
       vhost: { label: true, sub: false, rotate: false, resize: false },
-    }[n.type] || { label: true, sub: false, rotate: true, resize: true };
+    }[n.type];
+
     const setVis = (elId: string, show: boolean) => {
       const el = document.getElementById(elId);
       if (el && el.closest(".pr"))
@@ -2940,7 +3178,6 @@ export class UIManager {
             new UpdateNodeCmd(
               this.state,
               id,
-              { color: n.color },
               { color: col },
             ),
           );
@@ -2964,7 +3201,7 @@ export class UIManager {
           new UpdateNodeCmd(
             this.state,
             id,
-            { [prop]: (n as any)[prop] },
+            // { [prop]: (n as any)[prop] },
             { [prop]: val },
           ),
         );
@@ -2998,14 +3235,14 @@ export class UIManager {
           new UpdateNodeCmd(
             this.state,
             id,
-            { vhostId: n.vhostId },
+            // { vhostId: n.vhostId },
             { vhostId: target.value },
           ),
         );
       };
     }
   }
-  addNode(type: string, x?: number, y?: number) {
+  addNode(type: KnownNodeType | "vhost", x?: number, y?: number) {
     const d = DEFAULTS[type];
     const canvas = document.getElementById("canvas") as HTMLDivElement;
     const cx =
@@ -3119,7 +3356,11 @@ export class UIManager {
           vals.con.toLowerCase().includes(k),
         ) as keyof typeof CC
       ] || PALETTE[Math.floor(Math.random() * PALETTE.length)];
-    const getOrMake = (type: string, label: string, color: string) => {
+    const getOrMake = (
+      type: KnownNodeType | "vhost",
+      label: string,
+      color: string,
+    ) => {
       const existing = this.state
         .getNodes()
         .find(
@@ -3168,7 +3409,7 @@ export class UIManager {
       if (
         !this.state
           .getEdges()
-          .some((e: any) => e.sourceId === s.id && e.targetId === t.id)
+          .some((e: any) => e.src === s.id && e.tgt === t.id)
       )
         this.history.execute(
           new AddEdgeCmd(
@@ -3196,6 +3437,7 @@ export class UIManager {
           this.state,
           new VHostNodeModel({
             id: this.state.generateId(),
+            type: "vhost",
             x: 0,
             y: 0,
             w: d.w,
@@ -3220,6 +3462,7 @@ export class UIManager {
   }
 }
 
+// ── 4. Orchestrator ──
 export class DiagramApp {
   public state: DiagramState;
   public history: HistoryManager;
@@ -3242,7 +3485,7 @@ export class DiagramApp {
       document.getElementById("zlbl") as HTMLDivElement,
     );
     this.selection = new SelectionManager();
-    this.vhostManager = new VHostManager(this.state);
+    this.vhostManager = new VHostManager(this.state, this.history);
     this.connectionManager = new ConnectionManager(
       this.state,
       this.vhostManager,
@@ -3272,6 +3515,7 @@ export class DiagramApp {
       this.selection,
       this.viewport,
       this.vhostManager,
+      this.history
     );
     this.inputHandler = new InputHandler(
       this.state,
@@ -3285,24 +3529,7 @@ export class DiagramApp {
       this.uiManager,
     );
     this.renderer.inputHandler = this.inputHandler;
-    this.wireUp();
     this.initDefaultDiagram();
-  }
-  wireUp() {
-    this.history.on("change", () => this.uiManager.updateHistoryButtons());
-    this.vhostManager.on("change", () => {
-      this.uiManager.updateVhostFilter();
-      this.renderer.render();
-    });
-    this.state.on("change", () => {
-      this.renderer.render();
-      this.uiManager.updateStats();
-    });
-    this.selection.on("change", () => {
-      this.renderer.updateSelection();
-      this.uiManager.updatePanel();
-      this.uiManager.updateStats();
-    });
   }
   initDefaultDiagram() {
     const formatServiceName = (s: string) =>
@@ -3310,14 +3537,16 @@ export class DiagramApp {
         .split(/[-_\s]+/)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
         .join(" ");
+        
     const mkN = (
-      type: string,
+      type: KnownNodeType | "vhost",
       x: number,
       y: number,
       label: string,
       sub: string,
       color: string,
     ) => {
+
       const d = DEFAULTS[type];
       return new NodeModel({
         id: this.state.generateId(),
@@ -3343,6 +3572,8 @@ export class DiagramApp {
         tgt: t.id,
         cps: [],
       });
+
+
     const m1 = mkN("message", -253, 0, "iam.user.created", "", (DC as any).iam),
       m2 = mkN(
         "message",
@@ -3775,78 +4006,86 @@ export class DiagramApp {
       c_int,
       defaultVhost,
     ];
-    uniqueNodes.forEach((n: any) => this.state.addNode(n));
+    const cmds: Command[] = [];
+
+    cmds.push(...uniqueNodes.map((n: any) => new AddNodeCmd(this.state, n)));
+    // uniqueNodes.forEach((n: any) => this.state.addNode(n));
     uniqueNodes.forEach((n: any) => {
       if (n.type !== "vhost" && n.type !== "separator")
         n.vhostId = defaultVhost.id;
     });
-    [
-      mkE(m1, pub1),
-      mkE(m2, pub1),
-      mkE(m3, pub2),
-      mkE(m4, pub3),
-      mkE(m5, pub4),
-      mkE(m6, pub5),
-      mkE(m7, pub6),
-      mkE(m8, pub6),
-      mkE(m9, pub7),
-      mkE(m10, pub8),
-      mkE(pub1, ex_iam),
-      mkE(pub2, ex_sys),
-      mkE(pub3, ex_pol),
-      mkE(pub4, ex_org),
-      mkE(pub5, ex_cat),
-      mkE(pub6, ex_inv),
-      mkE(pub7, ex_wh),
-      mkE(pub8, ex_disp),
-      mkE(ex_iam, b1_1),
-      mkE(ex_iam, b1_2),
-      mkE(ex_sys, b3),
-      mkE(ex_pol, b4_1),
-      mkE(ex_pol, b4_2),
-      mkE(ex_org, b5_1),
-      mkE(ex_org, b5_2),
-      mkE(ex_cat, b6_1),
-      mkE(ex_cat, b6_2),
-      mkE(ex_cat, b6_3),
-      mkE(ex_inv, b7_1),
-      mkE(ex_inv, b7_2),
-      mkE(ex_inv, b7_3),
-      mkE(ex_inv, b8_3),
-      mkE(ex_wh, b9_1),
-      mkE(ex_wh, b9_2),
-      mkE(ex_wh, b9_3),
-      mkE(ex_disp, b10_1),
-      mkE(ex_disp, b10_2),
-      mkE(ex_disp, b10_3),
-      mkE(b1_1, q_aud),
-      mkE(b1_2, q_not),
-      mkE(b3, q_aud),
-      mkE(b4_1, q_aud),
-      mkE(b4_2, q_sec),
-      mkE(b5_1, q_aud),
-      mkE(b5_2, q_rep),
-      mkE(b6_1, q_aud),
-      mkE(b6_2, q_rep),
-      mkE(b6_3, q_inv),
-      mkE(b7_1, q_aud),
-      mkE(b7_2, q_rep),
-      mkE(b7_3, q_not),
-      mkE(b8_3, q_wh),
-      mkE(b9_1, q_inv),
-      mkE(b9_2, q_aud),
-      mkE(b9_3, q_not),
-      mkE(b10_1, q_aud),
-      mkE(b10_2, q_rep),
-      mkE(b10_3, q_int),
-      mkE(q_aud, c_aud),
-      mkE(q_not, c_not),
-      mkE(q_rep, c_rep),
-      mkE(q_inv, c_inv),
-      mkE(q_wh, c_wh),
-      mkE(q_sec, c_sec),
-      mkE(q_int, c_int),
-    ].forEach((e: any) => this.state.addEdge(e));
+    cmds.push(
+      ...[
+        mkE(m1, pub1),
+        mkE(m2, pub1),
+        mkE(m3, pub2),
+        mkE(m4, pub3),
+        mkE(m5, pub4),
+        mkE(m6, pub5),
+        mkE(m7, pub6),
+        mkE(m8, pub6),
+        mkE(m9, pub7),
+        mkE(m10, pub8),
+        mkE(pub1, ex_iam),
+        mkE(pub2, ex_sys),
+        mkE(pub3, ex_pol),
+        mkE(pub4, ex_org),
+        mkE(pub5, ex_cat),
+        mkE(pub6, ex_inv),
+        mkE(pub7, ex_wh),
+        mkE(pub8, ex_disp),
+        mkE(ex_iam, b1_1),
+        mkE(ex_iam, b1_2),
+        mkE(ex_sys, b3),
+        mkE(ex_pol, b4_1),
+        mkE(ex_pol, b4_2),
+        mkE(ex_org, b5_1),
+        mkE(ex_org, b5_2),
+        mkE(ex_cat, b6_1),
+        mkE(ex_cat, b6_2),
+        mkE(ex_cat, b6_3),
+        mkE(ex_inv, b7_1),
+        mkE(ex_inv, b7_2),
+        mkE(ex_inv, b7_3),
+        mkE(ex_inv, b8_3),
+        mkE(ex_wh, b9_1),
+        mkE(ex_wh, b9_2),
+        mkE(ex_wh, b9_3),
+        mkE(ex_disp, b10_1),
+        mkE(ex_disp, b10_2),
+        mkE(ex_disp, b10_3),
+        mkE(b1_1, q_aud),
+        mkE(b1_2, q_not),
+        mkE(b3, q_aud),
+        mkE(b4_1, q_aud),
+        mkE(b4_2, q_sec),
+        mkE(b5_1, q_aud),
+        mkE(b5_2, q_rep),
+        mkE(b6_1, q_aud),
+        mkE(b6_2, q_rep),
+        mkE(b6_3, q_inv),
+        mkE(b7_1, q_aud),
+        mkE(b7_2, q_rep),
+        mkE(b7_3, q_not),
+        mkE(b8_3, q_wh),
+        mkE(b9_1, q_inv),
+        mkE(b9_2, q_aud),
+        mkE(b9_3, q_not),
+        mkE(b10_1, q_aud),
+        mkE(b10_2, q_rep),
+        mkE(b10_3, q_int),
+        mkE(q_aud, c_aud),
+        mkE(q_not, c_not),
+        mkE(q_rep, c_rep),
+        mkE(q_inv, c_inv),
+        mkE(q_wh, c_wh),
+        mkE(q_sec, c_sec),
+        mkE(q_int, c_int),
+      ].map((e: any) => new AddEdgeCmd(this.state, e)),
+    );
+
+    this.history.execute(new BatchCmd(cmds, this.state));
+    // .forEach((e: any) => this.state.addEdge(e));
     this.uiManager.updateVhostFilter();
     this.layoutManager.equalizeAndNormalize();
     this.viewport.fitToNodes(this.state.getNodes());

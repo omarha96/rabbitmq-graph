@@ -1,3 +1,5 @@
+import type { NodeModel } from "./app";
+
 export interface Point {
   x: number;
   y: number;
@@ -10,10 +12,18 @@ export interface Bounds {
   h: number;
 }
 
-export type KnownNodeType = "message" | "publisher" | "exchange" | "binding" | "queue" | "consumer" | "separator" | "dlq";
+export type KnownNodeType =
+  | "message"
+  | "publisher"
+  | "exchange"
+  | "binding"
+  | "queue"
+  | "consumer"
+  | "separator"
+  | "dlq";
 
 export interface NodeData<T extends string = KnownNodeType | "vhost"> {
-  id: string | number;
+  id: string;
   type: T;
   x: number;
   y: number;
@@ -25,7 +35,14 @@ export interface NodeData<T extends string = KnownNodeType | "vhost"> {
   color?: string;
   rotate?: number;
   rotation?: number;
-  vhostId?: string | number | null;
+  vhostId?: string | null;
+}
+
+export interface NodeProps {
+  label: boolean;
+  sub: boolean;
+  rotate: boolean;
+  resize: boolean;
 }
 
 export interface SerializedNode {
@@ -43,7 +60,9 @@ export interface SerializedNode {
 }
 
 export interface VHostNodeData extends NodeData<"vhost"> {}
-export type CommonNodeData = VHostNodeData | NodeData;
+export type CommonNodeData<T extends string = KnownNodeType | "vhost"> =
+  NodeData<T>;
+export interface CommonNodeModel extends NodeModel<KnownNodeType | "vhost"> {}
 
 export interface EdgeData {
   id: string;
@@ -176,3 +195,43 @@ export interface UIManager {
   toggleTheme(): void;
   ioManager: IOManager;
 }
+
+export type X_POS_TYPE = Record<
+  "msg" | "pub" | "ex" | "bi" | "q" | "con",
+  number
+>;
+
+// Separated to avoid duplicate union members and ensure accurate type checking
+export type DC_KEY =
+  | "iam"
+  | "system"
+  | "policy"
+  | "org"
+  | "catalog"
+  | "inventory"
+  | "warehouse"
+  | "dispensing";
+export type CC_KEY =
+  | "audit"
+  | "notification"
+  | "reporting"
+  | "inventory"
+  | "warehouse"
+  | "security"
+  | "integration";
+
+export type DC_TYPE = Record<DC_KEY, string>;
+export type CC_TYPE = Record<CC_KEY, string>;
+
+export type DEFAULTS_TYPE = Record<
+  | "publisher"
+  | "exchange"
+  | "queue"
+  | "consumer"
+  | "message"
+  | "binding"
+  | "separator"
+  | "dlq"
+  | "vhost",
+  { label: string; sub?: string; w: number; h: number; color: string }
+>;
