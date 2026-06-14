@@ -38,6 +38,13 @@ export interface NodeData<T extends string = KnownNodeType | "vhost"> {
   vhostId?: string | null;
 }
 
+export interface NodeProps {
+  label: boolean;
+  sub: boolean;
+  rotate: boolean;
+  resize: boolean;
+}
+
 export interface SerializedNode {
   id: string | number;
   type: string;
@@ -53,7 +60,8 @@ export interface SerializedNode {
 }
 
 export interface VHostNodeData extends NodeData<"vhost"> {}
-export type CommonNodeData = NodeData<KnownNodeType | "vhost">;
+export type CommonNodeData<T extends string = KnownNodeType | "vhost"> =
+  NodeData<T>;
 export interface CommonNodeModel extends NodeModel<KnownNodeType | "vhost"> {}
 
 export interface EdgeData {
@@ -193,7 +201,8 @@ export type X_POS_TYPE = Record<
   number
 >;
 
-export type S_TYPE =
+// Separated to avoid duplicate union members and ensure accurate type checking
+export type DC_KEY =
   | "iam"
   | "system"
   | "policy"
@@ -201,7 +210,8 @@ export type S_TYPE =
   | "catalog"
   | "inventory"
   | "warehouse"
-  | "dispensing"
+  | "dispensing";
+export type CC_KEY =
   | "audit"
   | "notification"
   | "reporting"
@@ -210,10 +220,8 @@ export type S_TYPE =
   | "security"
   | "integration";
 
-
-
-export type DC_TYPE = Record<S_TYPE, string>;
-export type CC_TYPE = Record<S_TYPE, string>;
+export type DC_TYPE = Record<DC_KEY, string>;
+export type CC_TYPE = Record<CC_KEY, string>;
 
 export type DEFAULTS_TYPE = Record<
   | "publisher"
@@ -225,5 +233,5 @@ export type DEFAULTS_TYPE = Record<
   | "separator"
   | "dlq"
   | "vhost",
-  { color: string; label: string, w: number, h: number }
+  { label: string; sub?: string; w: number; h: number; color: string }
 >;
