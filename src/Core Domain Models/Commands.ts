@@ -2,11 +2,10 @@ import type { CommonNodeData, CommonNodeModel } from "../../types";
 import { DiagramState, HistoryManager } from "../Core Managers";
 import { EdgeModel } from "./Nodes";
 
-
 // ── Command Pattern ──
 export class Command {
-  execute(_?: boolean) { }
-  undo(_?: boolean) { }
+  execute(_?: boolean) {}
+  undo(_?: boolean) {}
 }
 
 export class AddNodeCmd extends Command {
@@ -64,49 +63,29 @@ export class RemoveNodeCmd extends Command {
     this.edges = state
       .getEdges()
       .filter((e: any) => e.src === nodeId || e.tgt === nodeId)
-      .map((e: any) => e.serialize());
+      // .map((e: any) => e.serialize());
   }
+
   execute(batch: boolean = false) {
-    const cmds: Command[] = [];
-    cmds.push(
-      ...this.edges.map((e: any) => new RemoveEdgeCmd(this.state, e.id)),
-    );
+    this.edges.forEach((e) => this.state.removeEdge(e.id, batch));
+
     if (this.node && this.node.type === "vhost")
-      cmds.push(
-        ...this.state
-          .getNodes()
-          .filter((n) => n.vhostId === this.nodeId)
-          .map(
-            (n) =>
-              new UpdateNodeCmd(this.state, n.id as string, {
-                vhostId: null,
-              }),
-          ),
-      );
-    cmds.push(new RemoveActualNodeCmd(this.state, this.nodeId));
-    if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
+      this.state
+        .getNodes()
+        .filter((n) => n.vhostId === this.nodeId)
+        .map((n) => this.state.updateNode(n.id, n.serialize(), batch))
+      
+      this.state.removeNode(this.nodeId, batch);
   }
+
   undo(batch: boolean = false) {
-    const cmds: Command[] = [];
-    cmds.push(
-      new AddNodeCmd(this.state, this.node),
-      ...this.edges.map(
-        (e: any) => new AddEdgeCmd(this.state, new EdgeModel(e)),
-      ),
-    );
+    this.state.addNode(this.node, batch);
+    this.edges.map((e: any) => this.state.addEdge(new EdgeModel(e.serialize()), batch));
     if (this.node && this.node.type === "vhost")
-      cmds.push(
-        ...this.state
-          .getNodes()
-          .filter((n) => n.vhostId === this.nodeId)
-          .map(
-            (n) =>
-              new UpdateNodeCmd(this.state, n.id as string, {
-                vhostId: n.vhostId,
-              }),
-          ),
-      )
-    this.history.execute(new BatchCmd(cmds, this.state))
+      this.state
+        .getNodes()
+        .filter((n) => n.vhostId === this.nodeId)
+        .map((n) => this.state.updateNode(n.id, n.serialize(), batch));
   }
 }
 
@@ -125,13 +104,12 @@ export class UpdateNodeCmd extends Command {
     this.state = state;
     this.nodeId = nodeId;
     this.newData = newData;
+    this.oldData = { ...state.getNode(nodeId) }; // capture pre-mutation
   }
   execute(batch: boolean = false) {
-    this.oldData = { ...this.state.getNode(this.nodeId) };
     this.state.updateNode(this.nodeId, this.newData, batch);
   }
   undo(batch: boolean = false) {
-    console.log(this.oldData)
     this.state.updateNode(this.nodeId, this.oldData, batch);
   }
 }
@@ -168,7 +146,7 @@ export class RemoveEdgeCmd extends Command {
     this.state.removeEdge(this.edgeId, batch);
   }
   undo(batch: boolean = false) {
-    // if (this.edge) 
+    // if (this.edge)
     this.state.addEdge(this.edge, batch);
     // else this.state.addEdge(new EdgeModel({}), batch);
   }

@@ -3,6 +3,7 @@ import type { CommonNodeModel } from "../../types";
 export class Viewport {
   public canvasEl: HTMLDivElement;
   public worldEl: HTMLDivElement;
+  public svgEl: SVGSVGElement;
   public zoomLabelEl: HTMLDivElement;
   public scale: number = 1;
   public panX: number = 40;
@@ -11,10 +12,12 @@ export class Viewport {
   constructor(
     canvasEl: HTMLDivElement,
     worldEl: HTMLDivElement,
+    svgEl: SVGSVGElement,
     zoomLabelEl: HTMLDivElement,
   ) {
     this.canvasEl = canvasEl;
     this.worldEl = worldEl;
+    this.svgEl = svgEl;
     this.zoomLabelEl = zoomLabelEl;
     this.scale = 1;
     this.panX = 40;

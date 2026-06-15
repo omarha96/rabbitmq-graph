@@ -177,7 +177,7 @@ export class LayoutManager {
     });
     this.equalizeAndNormalize();
     this.state.getEdges().forEach((e: any) => {
-      e.controlPoints = [];
+      e.cps = [];
     });
     this.state.emit("change", { type: "tidy" });
     if (this.vhostManager.currentFilter !== "all") {

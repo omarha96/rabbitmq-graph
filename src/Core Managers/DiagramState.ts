@@ -1,6 +1,6 @@
+import { EventEmitter } from "../Core Domain Models/Observer Pattern";
 import type { CommonNodeModel, DiagramData, NodeData } from "../../types";
 import { EdgeModel, NodeFactory } from "../Core Domain Models/Nodes";
-import { EventEmitter } from "../Core Domain Models";
 
 export class DiagramState extends EventEmitter {
   public nodes: Map<string, CommonNodeModel>;

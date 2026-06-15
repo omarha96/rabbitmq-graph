@@ -7,6 +7,6 @@ export {
   AddEdgeCmd,
   RemoveEdgeCmd,
   BatchCmd,
-} from "./Command Pattern";
+} from "./Commands";
 export { EventEmitter } from "./Observer Pattern";
 export { NodeModel, EdgeModel, VHostNodeModel, NodeFactory } from "./Nodes";

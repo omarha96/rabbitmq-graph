@@ -180,7 +180,7 @@ export class InputHandler {
   }
   // represents the start of a drag on a node, edge, or empty canvas. handles selection logic and initiates drag state
   onNodeDown(e: PointerEvent, id: string) {
-    console.log("onNodeDown", id, e.pointerType, e.button);
+    // console.log("onNodeDown", id, e.pointerType, e.button);
     // ignore right click for mouse, but allow all touches (including stylus pen right click)
     if (e.button !== 0) return;
     // for touch, if not already connecting or panning, start dragging immediately without changing selection (to allow quick dragging from sidebar)
@@ -192,8 +192,15 @@ export class InputHandler {
       e.stopPropagation();
       this.dragMoved = false;
       this.dragId = id;
+      const node = this.state.getNode(id);
+      if (node)
+        node.dragOffset = {
+          x: (e.clientX - this.viewport.panX) / this.viewport.scale - node.x,
+          y: (e.clientY - this.viewport.panY) / this.viewport.scale - node.y,
+        };
       return;
     }
+
     // for mouse, always handle selection on pointer down, and then decide whether to start dragging or panning
     e.stopPropagation();
     this.dragMoved = false;
@@ -243,11 +250,14 @@ export class InputHandler {
     // store the offset of the pointer from the top-left corner of each selected node, to allow smooth dragging without jumpiness
     this.selection.getSelected().forEach((selId) => {
       const node = this.state.getNode(selId);
-      if (node)
+      if (node) {
         (node as any).dragOffset = {
           x: (e.clientX - this.viewport.panX) / this.viewport.scale - node.x,
           y: (e.clientY - this.viewport.panY) / this.viewport.scale - node.y,
         };
+        (node as any)._preDragX = node.x; // store for undo
+        (node as any)._preDragY = node.y;
+      }
     });
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
@@ -265,7 +275,7 @@ export class InputHandler {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   }
   startRotate(e: PointerEvent, id: string) {
-    console.log("startRotate", id, e.pointerType, e.button);
+    // console.log("startRotate", id, e.pointerType, e.button);
     e.stopPropagation();
     e.preventDefault();
     // this.clearActiveInteractions();
@@ -347,13 +357,6 @@ export class InputHandler {
     );
   }
   onPointerMove(e: PointerEvent) {
-    console.log("onPointerMove", e.pointerType, e.button, {
-      dragId: this.dragId,
-      resId: this.resId,
-      rotId: this.rotId,
-      selStart: this.selStart,
-      pathDragState: this.pathDragState,
-    });
     // if selection box is active, update its size and the selection of nodes within it
     if (this.selStart && !this.panning) {
       const rect = (
@@ -395,6 +398,7 @@ export class InputHandler {
 
     // if dragging a control point of an edge, update the position of that control point (and create it if it doesn't exist yet because we just started dragging)
     if (this.pathDragState) {
+      this.dragMoved = true;
       e.preventDefault();
       if (
         Math.hypot(
@@ -414,17 +418,18 @@ export class InputHandler {
         if (!edgeObj) return;
 
         if (this.pathDragState.spawned) {
-          if (edgeObj.controlPoints[this.pathDragState.cpIdx] !== undefined)
-            edgeObj.controlPoints[this.pathDragState.cpIdx] = { x: wx, y: wy };
+          if (edgeObj.cps[this.pathDragState.cpIdx] !== undefined)
+            edgeObj.cps[this.pathDragState.cpIdx] = { x: wx, y: wy };
         } else {
           this.pathDragState.spawned = true;
-          edgeObj.controlPoints.splice(this.pathDragState.insertIdx, 0, {
+          edgeObj.cps.splice(this.pathDragState.insertIdx, 0, {
             x: wx,
             y: wy,
           });
           this.pathDragState.cpIdx = this.pathDragState.insertIdx;
         }
-        this.state.emit("change", { type: "updateEdge", edge: edgeObj });
+        this.renderer.renderEdges();
+        // this.state.emit("change", { type: "updateEdge", edge: edgeObj });
       }
       return;
     }
@@ -443,18 +448,14 @@ export class InputHandler {
       this.dragMoved = true;
       const n = this.state.getNode(this.rotId);
       if (!n) return;
-      // const rect = document.getElementById(this.rotId)!.getBoundingClientRect();
-      // const cx = rect.left + rect.width / 2,
-      //   cy = rect.top + rect.height / 2;
       const a =
         Math.atan2(e.clientY - this.rotStart.cy, e.clientX - this.rotStart.cx) *
         (180 / Math.PI);
       let r = this.rotStart.startRot + (a - this.rotStart.startAngle);
       if ((e as MouseEvent).shiftKey) r = Math.round(r / 15) * 15;
-
-      this.state.updateNode(this.rotId, { rotate: Math.round(r) }, true);
-      // this.renderer.renderNode(this.state.nodes.get(this.rotId))
-      // this.state.emit("change", { type: "dragging rotation point", id: this.rotId })
+      n.rotation = Math.round(r); // mutate directly, no event
+      this.renderer.posNode(n); // update DOM directly
+      this.renderer.renderEdges();
       return;
     }
 
@@ -463,24 +464,33 @@ export class InputHandler {
       this.dragMoved = true;
       const n = this.state.getNode(this.resId);
       if (!n) return;
-      const dx = (e.clientX - this.resStart.cx) / this.viewport.scale,
-        dy = (e.clientY - this.resStart.cy) / this.viewport.scale;
-      const newData: any = {};
-      if (n.type === "separator")
-        newData.h = Math.max(20, this.resStart.h + dy);
+      const dx = (e.clientX - this.resStart.cx) / this.viewport.scale;
+      const dy = (e.clientY - this.resStart.cy) / this.viewport.scale;
+      if (n.type === "separator") n.h = Math.max(20, this.resStart.h + dy);
       else {
-        newData.w = Math.max(60, this.resStart.w + dx);
-        newData.h = Math.max(30, this.resStart.h + dy);
+        n.w = Math.max(60, this.resStart.w + dx);
+        n.h = Math.max(30, this.resStart.h + dy);
       }
-      this.state.updateNode(this.resId, newData, true);
-      // this.history.execute(new UpdateNodeCmd(this.state, this.resId, newData));
+      // Rebuild SVG shape since dimensions changed
+      const el = document.getElementById(this.resId);
+      if (el) {
+        const svgWrap = el.querySelector(".node-svg") as HTMLElement;
+        if (svgWrap) {
+          svgWrap.innerHTML = "";
+          svgWrap.appendChild(
+            this.renderer.buildShape(n.type, n.w, n.h, n.color || "#000"),
+          );
+        }
+        el.style.width = n.w + "px";
+        el.style.height = n.h + "px";
+      }
+      this.renderer.renderEdges();
       return;
     }
 
     // if dragging a node, update the position of all selected nodes based on the distance dragged from the original pointer down position, maintaining the offset of the pointer from each node to allow smooth dragging without jumpiness. if currently connecting, also update the potential connection line to follow the dragged node
     if (this.dragId && !this.connectionManager.isConnecting) {
       this.dragMoved = true;
-      // const cmds: Command[] = [];
       this.selection.getSelected().forEach((id) => {
         const node = this.state.getNode(id);
         if (node) {
@@ -491,23 +501,16 @@ export class InputHandler {
               y:
                 (e.clientY - this.viewport.panY) / this.viewport.scale - node.y,
             };
-          // cmds.push(
-          this.state.updateNode(
-            id,
-            {
-              x:
-                (e.clientX - this.viewport.panX) / this.viewport.scale -
-                (node as any).dragOffset.x,
-              y:
-                (e.clientY - this.viewport.panY) / this.viewport.scale -
-                (node as any).dragOffset.y,
-            },
-            true,
-          );
-          // );
+          node.x =
+            (e.clientX - this.viewport.panX) / this.viewport.scale -
+            (node as any).dragOffset.x;
+          node.y =
+            (e.clientY - this.viewport.panY) / this.viewport.scale -
+            (node as any).dragOffset.y;
+          this.renderer.posNode(node); // direct DOM, no event, no re-render
         }
       });
-      // if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
+      this.renderer.renderEdges();
       return;
     }
   }
@@ -521,7 +524,7 @@ export class InputHandler {
     if (this.pathDragState) {
       if (!this.pathDragState.spawned)
         this.history.execute(
-          new RemoveEdgeCmd(this.state, this.pathDragState.edgeId),
+          new RemoveEdgeCmd(this.state, this.pathDragState.edgeId)
         );
       this.pathDragState = null;
       return;
@@ -553,12 +556,27 @@ export class InputHandler {
 
     // if dragging a rotate handle but didn't move enough to count as a drag, revert the rotation to avoid small accidental rotations from misclicks. otherwise save the new rotation
     if (this.rotId) {
-      if (this.dragMoved)
-        this.history.execute(
-          new UpdateNodeCmd(this.state, this.rotId, {
-            rotation: this.state.nodes.get(this.rotId)?.rotation,
-          }),
-        );
+      if (this.dragMoved) {
+        const n = this.state.getNode(this.rotId);
+        if (n) {
+          // oldData captured in UpdateNodeCmd constructor = current value = pre-mutation
+          // but we already mutated n.rotation directly, so we pass it as newData
+          // and manually set oldData via the pre-drag value stored in rotStart
+          const cmd = new UpdateNodeCmd(this.state, this.rotId, {
+            rotation: n.rotation,
+          });
+          // Override oldData with the actual pre-drag value
+          (cmd as any).oldData = { rotation: this.rotStart.startRot };
+          this.history.execute(cmd);
+        }
+      } else {
+        // No movement — revert the rotation to pre-drag value
+        const n = this.state.getNode(this.rotId);
+        if (n) {
+          n.rotation = this.rotStart.startRot;
+          this.renderer.posNode(n);
+        }
+      }
       const el = document.getElementById(this.rotId);
       if (el) el.classList.remove("rotating");
       this.rotId = null;
@@ -567,8 +585,38 @@ export class InputHandler {
 
     // if dragging a resize handle but didn't move enough to count as a drag, revert the size to avoid small accidental resizes from misclicks. otherwise save the new size
     if (this.resId) {
-      if (this.dragMoved)
-        this.history.execute(new UpdateNodeCmd(this.state, this.resId, {}));
+      if (this.dragMoved) {
+        const n = this.state.getNode(this.resId);
+        if (n) {
+          const cmd = new UpdateNodeCmd(this.state, this.resId, {
+            w: n.w,
+            h: n.h,
+          });
+          (cmd as any).oldData = { w: this.resStart.w, h: this.resStart.h };
+          this.history.execute(cmd);
+        }
+      } else {
+        // Revert
+        const n = this.state.getNode(this.resId);
+        if (n) {
+          n.w = this.resStart.w;
+          n.h = this.resStart.h;
+          const el = document.getElementById(this.resId);
+          if (el) {
+            const svgWrap = el.querySelector(".node-svg") as HTMLElement;
+            if (svgWrap) {
+              svgWrap.innerHTML = "";
+              svgWrap.appendChild(
+                this.renderer.buildShape(n.type, n.w, n.h, n.color || "#000"),
+              );
+            }
+            el.style.width = n.w + "px";
+            el.style.height = n.h + "px";
+          }
+        }
+      }
+      const el = document.getElementById(this.resId!);
+      if (el) el.classList.remove("resizing");
       this.resId = null;
       return;
     }
@@ -590,14 +638,30 @@ export class InputHandler {
       if (this.dragMoved) {
         if (this.connectionManager.isConnecting)
           this.connectionManager.cancel();
+        const cmds: Command[] = [];
         this.selection.getSelected().forEach((id) => {
           const n = this.state.getNode(id);
           if (n) {
             delete (n as any).dragOffset;
+            // Record final position in history. oldData was already captured
+            // before drag started (in onNodeDown via UpdateNodeCmd constructor),
+            // but since we mutated directly, we need to provide pre-drag coords.
+            // Store them in onNodeDown instead:
+            const preX = (n as any)._preDragX ?? n.x;
+            const preY = (n as any)._preDragY ?? n.y;
+            const cmd = new UpdateNodeCmd(this.state, id, { x: n.x, y: n.y });
+            (cmd as any).oldData = { x: preX, y: preY };
+            delete (n as any)._preDragX;
+            delete (n as any)._preDragY;
+            cmds.push(cmd);
             this.vhostManager.reassignNode(n);
           }
         });
-      } else this.selection.select(this.dragId);
+        if (cmds.length > 0)
+          this.history.execute(new BatchCmd(cmds, this.state));
+      } else {
+        this.selection.select(this.dragId);
+      }
       this.dragId = null;
     }
   }
@@ -686,11 +750,13 @@ export class InputHandler {
       this.selection.getSelected().length > 0
     ) {
       e.preventDefault();
+      const cmds: Command[] = [];
       this.selection
         .getSelected()
         .forEach((id) =>
-          this.history.execute(new RemoveNodeCmd(this.state, id, this.history)),
+          cmds.push(new RemoveNodeCmd(this.state, id, this.history))
         );
+      this.history.execute(new BatchCmd(cmds, this.state));
       this.selection.clear();
       return;
     }

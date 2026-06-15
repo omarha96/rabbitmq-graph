@@ -40,6 +40,7 @@ export class DiagramApp {
     this.viewport = new Viewport(
       document.getElementById("canvas") as HTMLDivElement,
       document.getElementById("world") as HTMLDivElement,
+      document.getElementById("svg-layer") as unknown as SVGSVGElement,
       document.getElementById("zlbl") as HTMLDivElement,
     );
     this.selection = new SelectionManager();

@@ -72,20 +72,20 @@ export class EdgeModel {
   public id: string;
   public src: string;
   public tgt: string;
-  public controlPoints: Point[];
+  public cps: Point[];
 
   constructor(data: EdgeData) {
     this.id = data.id;
     this.src = data.src;
     this.tgt = data.tgt;
-    this.controlPoints = data.controlPoints || [];
+    this.cps = data.cps || [];
   }
   serialize() {
     return {
       id: this.id,
       src: this.src,
       tgt: this.tgt,
-      cps: this.controlPoints,
+      cps: this.cps,
     };
   }
 }

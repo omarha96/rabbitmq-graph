@@ -66,7 +66,7 @@ export interface CommonNodeModel extends NodeModel<KnownNodeType | "vhost"> {}
 
 export interface EdgeData {
   id: string;
-  controlPoints?: Point[];
+  cps?: Point[];
   src: string;
   tgt: string;
   cps?: Point[];
