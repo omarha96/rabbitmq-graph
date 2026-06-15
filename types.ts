@@ -1,4 +1,4 @@
-import type { NodeModel } from "./app";
+import { NodeModel } from "./src/Core Domain Models";
 
 export interface Point {
   x: number;
@@ -92,7 +92,7 @@ export interface DiagramState extends EventEmitter {
   generateId(prefix?: string): string;
   addNode(node: any): void;
   removeNode(id: string): void;
-  updateNode(id: string, data: any): void;
+  updateNode(id: string, data: any, batch?: boolean): void;
   getNode(id: string): any | undefined;
   getNodes(): any[];
   addEdge(edge: any): void;
@@ -145,8 +145,8 @@ export interface VHostManager extends EventEmitter {
 
 export interface ConnectionManager extends EventEmitter {
   isConnecting: boolean;
-  sourceId: string | null;
-  start(sourceId: string): void;
+  src: string | null;
+  start(src: string): void;
   cancel(): void;
   validateAndCreate(targetId: string): any;
 }
