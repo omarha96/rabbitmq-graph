@@ -104,7 +104,7 @@ body.connecting .node-wrap:hover .node-svg svg, body.connecting .node-wrap.focus
 .pr label { color: var(--text2); flex-shrink: 0; min-width: 42px; font-size: 11px; }
 .pr input[type="range"] { accent-color: var(--accent); cursor: pointer; flex: 1; height: 3px; }
 .pr input[type="text"], .pr select { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r); color: var(--text); font-family: var(--font); outline: none; flex: 1; min-width: 0; padding: 3px 6px; font-size: 11px; }
-.pr input[type="text"]:focus, .pr select:focus { border-color: var(--accent); background: #fff; }
+.pr input[type="text"]:focus, .pr select:focus { border-color: var(--accent); background: var(--surface2); }
 .vl { color: var(--text3); text-align: right; min-width: 26px; font-size: 10px; font-family: var(--mono); }
 .swatch-grid { flex-wrap: wrap; gap: 3px; margin-top: 2px; display: flex; }
 .sw { cursor: pointer; border: 1.5px solid #0000; border-radius: 3px; width: 14px; height: 14px; transition: transform 0.1s; }

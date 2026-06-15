@@ -31,7 +31,7 @@ export class HistoryManager extends EventEmitter {
       this.stack[this.currentIndex].undo();
       this.currentIndex--;
       this.isUndoing = false;
-      this.emit("change", { type: "history undo" });
+      this.emit("undo", { type: "history undo" });
     }
   }
   redo() {
@@ -40,7 +40,7 @@ export class HistoryManager extends EventEmitter {
       this.currentIndex++;
       this.stack[this.currentIndex].execute();
       this.isUndoing = false;
-      this.emit("change", { type: "history redo" });
+      this.emit("redo", { type: "history redo" });
     }
   }
   canUndo() {

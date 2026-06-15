@@ -1,10 +1,6 @@
 import { DEFAULTS, X_POS } from "../../app";
 import type { CommonNodeData, VHostManager } from "../../types";
-import {
-  BatchCmd,
-  Command,
-  UpdateNodeCmd,
-} from "../Core Domain Models";
+import { BatchCmd, Command, UpdateNodeCmd } from "../Core Domain Models";
 import { DiagramState } from "./DiagramState";
 import { HistoryManager } from "./HistoryManager";
 import { Viewport } from "./Viewport";
@@ -39,74 +35,71 @@ export class LayoutManager {
     };
     const ROW_GAP = 30,
       TOP_PAD = 40;
+
+    // Compute target positions WITHOUT mutating nodes first
+    const colTargets: {
+      node: CommonNodeData;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+    }[] = [];
+
     const cols: Partial<Record<keyof typeof X_POS, CommonNodeData[]>> = {};
     (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
       cols[k] = this.state
         .getNodes()
         .filter((n) => n.type === colMap[k as string] && n.type !== "separator")
-        .sort((a, b) => a.y - b.y);
-      cols[k].forEach((n: CommonNodeData) => {
+        .sort((a, b) => a.y - b.y) as CommonNodeData[];
+    });
+
+    const colPackedH = (arr: CommonNodeData[]) =>
+      arr.length
+        ? arr.reduce((s, n) => s + (DEFAULTS[n.type]?.h ?? n.h), 0) +
+          ROW_GAP * (arr.length - 1)
+        : 0;
+
+    const maxH = Math.max(
+      ...Object.values(cols)
+        .filter(Boolean)
+        .map((arr) => colPackedH(arr!)),
+      100,
+    );
+
+    (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
+      const arr = cols[k] || [];
+      const c = arr.length;
+      arr.forEach((n, index) => {
         const d = DEFAULTS[n.type];
-        if (d) {
-          n.w = d.w;
-          n.h = d.h;
-          n.x = X_POS[k];
-        }
-      });
-      cols[k].forEach((n: CommonNodeData) => {
+        const targetX = X_POS[k];
+        const targetW = d?.w ?? n.w;
+        const targetH = d?.h ?? n.h;
+        let targetY: number;
+        if (c === 1) targetY = TOP_PAD + (maxH - targetH) / 2;
+        else targetY = TOP_PAD + index * (maxH / (c - 1)) - targetH / 2;
+        // Construct cmd BEFORE mutating — oldData captures current values correctly
         cmds.push(
           new UpdateNodeCmd(this.state, n.id, {
-            x: n.x,
-            y: n.y,
-            w: n.w,
-            h: n.h,
+            x: targetX,
+            y: targetY,
+            w: targetW,
+            h: targetH,
           }),
         );
       });
     });
-    const colPackedH: (arr: CommonNodeData[]) => number = (
-      arr: CommonNodeData[],
-    ) =>
-      arr.length
-        ? arr.reduce((s, n) => s + n.h, 0) + ROW_GAP * (arr.length - 1)
-        : 0;
-    const maxH = Math.max(
-      ...Object.values(cols)
-        .filter((e) => e != null)
-        .map(colPackedH),
-      100,
-    );
-    Object.keys(cols).forEach((k) => {
-      const arr = cols[k as keyof typeof cols] || [];
-      const c = arr.length;
-      if (c !== 0) {
-        if (c === 1) arr[0].y = TOP_PAD + (maxH - arr[0].h) / 2;
-        else
-          arr.forEach((n, index) => {
-            n.y = TOP_PAD + index * (maxH / (c - 1)) - n.h / 2;
-          });
-        arr.forEach((n: CommonNodeData) =>
-          cmds.push(
-            new UpdateNodeCmd(this.state, n.id, {
-              x: n.x,
-              y: n.y,
-              w: n.w,
-              h: n.h,
-            }),
-          ),
-        );
-      }
-    });
+
     this.state
       .getNodes()
       .filter((n: any) => n.type === "separator")
       .forEach((sep: any) => {
-        sep.h = maxH + 80;
-        sep.y = TOP_PAD - 40;
+        const targetH = maxH + 80;
+        const targetY = TOP_PAD - 40;
         cmds.push(
-          new UpdateNodeCmd(this.state, sep.id, { h: sep.h, y: sep.y }),
+          new UpdateNodeCmd(this.state, sep.id, { h: targetH, y: targetY }),
         );
       });
+
     const vhosts = this.state.getNodes().filter((n: any) => n.type === "vhost");
     vhosts.forEach((v: any) => {
       const blocks = this.state
@@ -115,25 +108,52 @@ export class LayoutManager {
           (n: any) =>
             n.vhostId === v.id && n.type !== "vhost" && n.type !== "separator",
         );
-      if (blocks && blocks.length > 0) {
+      // Use current node positions for bounds (before layout moves them — they'll be updated by cmds)
+      // For initial layout, use the target positions we computed:
+      const blockTargets = cmds
+        .filter((cmd) => {
+          const n = this.state.getNode((cmd as any).nodeId);
+          return (
+            n &&
+            (n as any).vhostId === v.id &&
+            n.type !== "vhost" &&
+            n.type !== "separator"
+          );
+        })
+        .map(
+          (cmd) =>
+            (cmd as any).newData as {
+              x: number;
+              y: number;
+              w: number;
+              h: number;
+            },
+        );
+
+      if (blockTargets.length > 0) {
         let minX = Infinity,
           minY = Infinity,
           maxX = -Infinity,
           maxY = -Infinity;
-        blocks.forEach((b: any) => {
-          minX = Math.min(minX, b.x);
-          minY = Math.min(minY, b.y);
-          maxX = Math.max(maxX, b.x + b.w);
-          maxY = Math.max(maxY, b.y + b.h);
+        blockTargets.forEach((b) => {
+          if (b.x != null) {
+            minX = Math.min(minX, b.x);
+            maxX = Math.max(maxX, b.x + (b.w ?? 0));
+          }
+          if (b.y != null) {
+            minY = Math.min(minY, b.y);
+            maxY = Math.max(maxY, b.y + (b.h ?? 0));
+          }
         });
-        cmds.push(
-          new UpdateNodeCmd(this.state, v.id, {
-            x: minX - 60,
-            y: minY - 60,
-            w: maxX - minX + 120,
-            h: maxY - minY + 120,
-          }),
-        );
+        if (isFinite(minX))
+          cmds.push(
+            new UpdateNodeCmd(this.state, v.id, {
+              x: minX - 60,
+              y: minY - 60,
+              w: maxX - minX + 120,
+              h: maxY - minY + 120,
+            }),
+          );
       } else {
         cmds.push(
           new UpdateNodeCmd(this.state, v.id, {
@@ -145,17 +165,20 @@ export class LayoutManager {
         );
       }
     });
-    if (vhosts && vhosts.length === 1) {
+
+    if (vhosts.length === 1) {
       const v = vhosts[0];
-      cmds.push(
-        new UpdateNodeCmd(this.state, v.id, {
-          w: Math.max(v.w, 1200),
-          h: Math.max(v.h, 800),
-          x: Math.min(v.x, -100),
-          y: Math.min(v.y, -100),
-        }),
-      );
+      // Override the vhost cmd we just added with a min-size version
+      const lastVhostCmd = cmds[cmds.length - 1] as any;
+      const nd = lastVhostCmd.newData;
+      lastVhostCmd.newData = {
+        w: Math.max(nd.w ?? v.w, 1200),
+        h: Math.max(nd.h ?? v.h, 800),
+        x: Math.min(nd.x ?? v.x, -100),
+        y: Math.min(nd.y ?? v.y, -100),
+      };
     }
+
     if (cmds.length > 0) {
       if (newHistory) this.history.execute(new BatchCmd(cmds, this.state));
       else {
@@ -164,6 +187,7 @@ export class LayoutManager {
       }
     }
   }
+
   tidyDiagram() {
     (Object.keys(X_POS) as (keyof typeof X_POS)[]).forEach((k) => {
       X_POS[k] = {

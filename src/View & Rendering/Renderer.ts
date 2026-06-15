@@ -26,11 +26,19 @@ export class Renderer {
     public vhostManager: VHostManager,
     history: HistoryManager,
   ) {
+    this.history = history;
     this.state.on("change", () => this.render());
     // this.state.on("update", ({ id }: { id: string }) => this.renderNode(id));
     this.selection.on("change", () => this.updateSelection());
     this.vhostManager.on("change", () => this.render());
-    this.history = history;
+    this.history.on("undo", () => {
+      this.clearHoverState();
+      this.render()
+    });
+    this.history.on("redo", () => {
+      this.clearHoverState();
+      this.render()
+    });
   }
   buildShape(type: string, w: number, h: number, color: string) {
     const ns = "http://www.w3.org/2000/svg";
@@ -142,8 +150,6 @@ export class Renderer {
     svg.appendChild(ring);
     return svg;
   }
-  // Add these two methods to Renderer class:
-
   posNode(n: any) {
     const el = document.getElementById(n.id);
     if (!el) return;
@@ -153,7 +159,6 @@ export class Renderer {
     el.style.height = n.h + "px";
     el.style.transform = `rotate(${n.rotation || 0}deg)`;
   }
-
   private center(n: NodeData) {
     return { x: n.x + n.w / 2, y: n.y + n.h / 2 };
   }
@@ -191,30 +196,25 @@ export class Renderer {
     return pts;
   }
   private bestAnchor(
-    n: NodeData,
-    tx: number,
-    ty: number,
-    preferRight: boolean = true,
-  ) {
-    if (preferRight === true) {
-      const cx = n.x + n.w / 2,
-        cy = n.y + n.h / 2;
-      const p = { x: n.x + n.w, y: cy };
-      if (n.rotate) return this.rotatePoint(p.x, p.y, cx, cy, n.rotate);
-      return p;
-    }
-    if (preferRight === false) {
-      const cx = n.x + n.w / 2,
-        cy = n.y + n.h / 2;
-      const p = { x: n.x, y: cy };
-      if (n.rotate) return this.rotatePoint(p.x, p.y, cx, cy, n.rotate);
-      return p;
-    }
-    const pts = this.anchors(n);
-    let best = pts[0],
+    n: any,
+    towardX: number,
+    towardY: number,
+  ): { x: number; y: number } {
+    const cx = n.x + n.w / 2,
+      cy = n.y + n.h / 2;
+    const rot = n.rotation || 0;
+    // Four candidate exit points on the unrotated box
+    const candidates = [
+      { x: n.x + n.w, y: cy }, // right
+      { x: n.x, y: cy }, // left
+      { x: cx, y: n.y }, // top
+      { x: cx, y: n.y + n.h }, // bottom
+    ].map((p) => this.rotatePoint(p.x, p.y, cx, cy, rot));
+    // Pick the one closest to the target center
+    let best = candidates[0],
       bestD = Infinity;
-    pts.forEach((p) => {
-      const d = Math.hypot(p.x - tx, p.y - ty);
+    candidates.forEach((p) => {
+      const d = Math.hypot(p.x - towardX, p.y - towardY);
       if (d < bestD) {
         bestD = d;
         best = p;
@@ -222,6 +222,7 @@ export class Renderer {
     });
     return best;
   }
+
   private isHorizontalFlow(src: NodeData, tgt: NodeData) {
     return tgt.x > src.x + src.w * 0.5;
   }
@@ -321,7 +322,7 @@ export class Renderer {
       wrap.style.transform = `rotate(${n.rotation}deg) scale(1)`;
       wrap.style.opacity = "1";
       // setTimeout(() => {
-      //   wrap.style.opacity = "";
+      //   wrap.style.opacity = "0.9";
       //   wrap.style.transition = "";
       // }, 160);
     });
@@ -432,11 +433,9 @@ export class Renderer {
     return wrap;
   }
   render() {
-    const worldEl = document.getElementById("world") as HTMLDivElement;
-    const svgEl = document.querySelector<SVGSVGElement>("#svg-layer");
-    if (!worldEl || !svgEl) return;
-    worldEl.querySelectorAll(".node-wrap").forEach((e) => e.remove());
-    svgEl
+    if (!this.viewport.worldEl || !this.viewport.svgEl) return;
+    this.viewport.worldEl.querySelectorAll(".node-wrap").forEach((e) => e.remove());
+    this.viewport.svgEl
       .querySelectorAll(".edge-path,.edge-hit,.edge-cp-group")
       .forEach((e) => e.remove());
     const filter = this.vhostManager.currentFilter;
@@ -455,144 +454,146 @@ export class Renderer {
       .forEach((e) => e.remove());
     const filter = this.vhostManager.currentFilter;
 
-    this.state.getEdges()
-    .filter((edge) => {
-      if (filter === "all") return true;
-      const src = this.state.getNode(edge.src);
-      const tgt = this.state.getNode(edge.tgt);
-      if (!src || !tgt) return false;
-      return (
-        src.id === filter ||
-        tgt.id === filter ||
-        src.vhostId === filter ||
-        tgt.vhostId === filter
-      );
-    })
-    .forEach((edge: EdgeModel) => {
-      const src = this.state.getNode(edge.src),
-        tgt = this.state.getNode(edge.tgt);
-      if (!src || !tgt) return;
-      const sc = this.center(src),
-        tc = this.center(tgt);
-      const horiz = this.isHorizontalFlow(src, tgt);
-      const spPt = this.bestAnchor(src, tc.x, tc.y, horiz);
-      const epPt = this.bestAnchor(tgt, sc.x, sc.y, horiz);
-      const sp = { x: spPt.x, y: spPt.y },
-        ep = { x: epPt.x, y: epPt.y };
-      const cps = edge.cps || [];
-      const d = this.buildPath(sp, ep, cps, horiz);
-      const path = document.createElementNS(ns, "path");
-      path.setAttribute("d", d);
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke", src.color || "");
-      path.setAttribute("stroke-width", "1.5");
-      path.setAttribute("stroke-opacity", "0.72");
-      path.setAttribute("marker-end", "url(#arr)");
-      path.classList.add("edge-path");
-      path.dataset.eid = edge.id;
-      const hit = document.createElementNS(ns, "path");
-      hit.setAttribute("d", d);
-      hit.setAttribute("fill", "none");
-      hit.setAttribute("stroke", "transparent");
-      hit.setAttribute("stroke-width", "14");
-      hit.classList.add("edge-hit");
-      hit.dataset.eid = edge.id;
-      hit.style.cssText = "cursor:pointer;pointer-events:stroke";
-      hit.addEventListener("mouseenter", () => {
-        path.setAttribute("stroke-width", "2.5");
-        path.setAttribute("stroke-opacity", "1");
-        path.setAttribute("marker-end", "url(#arr-hi)");
-      });
-      hit.addEventListener("mouseleave", () => {
+    this.state
+      .getEdges()
+      .filter((edge) => {
+        if (filter === "all") return true;
+        const src = this.state.getNode(edge.src);
+        const tgt = this.state.getNode(edge.tgt);
+        if (!src || !tgt) return false;
+        return (
+          src.id === filter ||
+          tgt.id === filter ||
+          src.vhostId === filter ||
+          tgt.vhostId === filter
+        );
+      })
+      .forEach((edge: EdgeModel) => {
+        const src = this.state.getNode(edge.src),
+          tgt = this.state.getNode(edge.tgt);
+        if (!src || !tgt) return;
+        const sc = this.center(src),
+          tc = this.center(tgt);
+        const sp = this.bestAnchor(src, tc.x, tc.y);
+        const ep = this.bestAnchor(tgt, sc.x, sc.y);
+        const cps = edge.cps || [];
+        const horiz = this.isHorizontalFlow(src, tgt);
+        const d = this.buildPath(sp, ep, cps, horiz);
+
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", src.color || "");
         path.setAttribute("stroke-width", "1.5");
         path.setAttribute("stroke-opacity", "0.72");
         path.setAttribute("marker-end", "url(#arr)");
-      });
-      hit.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0) return;
-        e.stopPropagation();
-        e.preventDefault();
-        const r = this.viewport.canvasEl.getBoundingClientRect();
-        const wx =
-          (e.clientX - r.left - this.viewport.panX) / this.viewport.scale;
-        const wy =
-          (e.clientY - r.top - this.viewport.panY) / this.viewport.scale;
-        const pts = [sp, ...cps, ep];
-        let best = 0,
-          bestD = Infinity;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const mx = (pts[i].x + pts[i + 1].x) / 2;
-          const my = (pts[i].y + pts[i + 1].y) / 2;
-          const dd = Math.hypot(wx - mx, wy - my);
-          if (dd < bestD) {
-            bestD = dd;
-            best = i;
-          }
-        }
-        // Clear any box-selection in progress
-        if (this.inputHandler.selStart) {
-          this.selection.clear();
-          if (this.inputHandler.selBox) {
-            this.inputHandler.selBox.remove();
-            this.inputHandler.selBox = null;
-          }
-        }
-        this.inputHandler.pathDragState = {
-          edgeId: edge.id,
-          startX: e.clientX,
-          startY: e.clientY,
-          spawnWx: wx,
-          spawnWy: wy,
-          insertIdx: best,
-          pointerId: e.pointerId,
-          spawned: false,
-          cpIdx: -1,
-        };
-        // Capture on canvas so pointer events survive SVG re-renders
-        this.viewport.canvasEl.setPointerCapture(e.pointerId);
-        e.stopPropagation();
-      });
-      const ref = this.tempLine || null;
-      this.viewport.svgEl.insertBefore(path, ref);
-      this.viewport.svgEl.insertBefore(hit, ref);
-      if (cps.length > 0) {
-        const g = document.createElementNS(ns, "g");
-        g.classList.add("edge-cp-group");
-        cps.forEach((cp, cindex) => {
-          const c = document.createElementNS(ns, "circle");
-          c.setAttribute("cx", cp.x + "");
-          c.setAttribute("cy", cp.y + "");
-          c.setAttribute("r", "5");
-          c.setAttribute("fill", "#fff");
-          c.setAttribute("stroke", "#2563eb");
-          c.setAttribute("stroke-width", "1.3");
-          c.classList.add("edge-cp");
-          c.style.pointerEvents = "all";
-          c.addEventListener("pointerdown", (e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            this.clearHoverState();
-            // const edge = this.state.getEdge(edge.id);
-            this.inputHandler.selBox = null;
-
-            this.inputHandler.pathDragState = {
-              edgeId: edge.id,
-              pointerId: e.pointerId,
-              cpIdx: cindex,
-            };
-          });
-          c.addEventListener("dblclick", (e) => {
-            e.stopPropagation();
-            edge.cps.splice(cindex, 1);
-            this.renderEdges();
-
-            // snap();
-          });
-          g.appendChild(c);
+        path.classList.add("edge-path");
+        path.dataset.eid = edge.id;
+        const hit = document.createElementNS(ns, "path");
+        hit.setAttribute("d", d);
+        hit.setAttribute("fill", "none");
+        hit.setAttribute("stroke", "transparent");
+        hit.setAttribute("stroke-width", "14");
+        hit.classList.add("edge-hit");
+        hit.dataset.eid = edge.id;
+        hit.style.cssText = "cursor:pointer;pointer-events:stroke";
+        hit.addEventListener("mouseenter", () => {
+          path.setAttribute("stroke-width", "2.5");
+          path.setAttribute("stroke-opacity", "1");
+          path.setAttribute("marker-end", "url(#arr-hi)");
         });
-        svgEl.insertBefore(g, ref);
-      }
-    });
+        hit.addEventListener("mouseleave", () => {
+          path.setAttribute("stroke-width", "1.5");
+          path.setAttribute("stroke-opacity", "0.72");
+          path.setAttribute("marker-end", "url(#arr)");
+        });
+        hit.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          e.preventDefault();
+          const r = this.viewport.canvasEl.getBoundingClientRect();
+          const wx =
+            (e.clientX - r.left - this.viewport.panX) / this.viewport.scale;
+          const wy =
+            (e.clientY - r.top - this.viewport.panY) / this.viewport.scale;
+          const pts = [sp, ...cps, ep];
+          let best = 0,
+            bestD = Infinity;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const mx = (pts[i].x + pts[i + 1].x) / 2;
+            const my = (pts[i].y + pts[i + 1].y) / 2;
+            const dd = Math.hypot(wx - mx, wy - my);
+            if (dd < bestD) {
+              bestD = dd;
+              best = i;
+            }
+          }
+          // Clear any box-selection in progress
+          if (this.inputHandler.selStart) {
+            this.selection.clear();
+            if (this.inputHandler.selBox) {
+              this.inputHandler.selBox.remove();
+              this.inputHandler.selBox = null;
+            }
+          }
+          this.inputHandler.pathDragState = {
+            edgeId: edge.id,
+            startX: e.clientX,
+            startY: e.clientY,
+            spawnWx: wx,
+            spawnWy: wy,
+            insertIdx: best,
+            pointerId: e.pointerId,
+            spawned: false,
+            cpIdx: -1,
+          };
+          // Capture on canvas so pointer events survive SVG re-renders
+          this.viewport.canvasEl.setPointerCapture(e.pointerId);
+          e.stopPropagation();
+        });
+        const ref = this.tempLine || null;
+        this.viewport.svgEl.insertBefore(path, ref);
+        this.viewport.svgEl.insertBefore(hit, ref);
+        if (cps.length > 0) {
+          const g = document.createElementNS(ns, "g");
+          g.classList.add("edge-cp-group");
+          cps.forEach((cp, cindex) => {
+            const c = document.createElementNS(ns, "circle");
+            c.setAttribute("cx", cp.x + "");
+            c.setAttribute("cy", cp.y + "");
+            c.setAttribute("r", "5");
+            c.setAttribute("fill", "#fff");
+            c.setAttribute("stroke", "#2563eb");
+            c.setAttribute("stroke-width", "1.3");
+            c.classList.add("edge-cp");
+            c.style.pointerEvents = "all";
+            c.addEventListener("pointerdown", (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              this.clearHoverState();
+              this.inputHandler.selBox = null;
+
+              this.inputHandler.pathDragState = {
+                edgeId: edge.id,
+                pointerId: e.pointerId,
+                cpIdx: cindex,
+                spawned: true, // <-- Added
+                startX: e.clientX, // <-- Added
+                startY: e.clientY, // <-- Added
+              };
+            });
+            c.addEventListener("dblclick", (e) => {
+              e.stopPropagation();
+              edge.cps.splice(cindex, 1);
+              this.renderEdges();
+
+              // snap();
+            });
+            g.appendChild(c);
+          });
+          svgEl.insertBefore(g, ref);
+        }
+      });
   }
   updateSelection() {
     this.state.getNodes().forEach((n: any) => {

@@ -1,4 +1,4 @@
-import type { CommonNodeData, CommonNodeModel } from "../../types";
+import type { CommonNodeData, CommonNodeModel, EdgeData } from "../../types";
 import { DiagramState, HistoryManager } from "../Core Managers";
 import { EdgeModel } from "./Nodes";
 
@@ -111,6 +111,32 @@ export class UpdateNodeCmd extends Command {
   }
   undo(batch: boolean = false) {
     this.state.updateNode(this.nodeId, this.oldData, batch);
+  }
+}
+
+
+export class UpdateEdgeCmd extends Command {
+  public state: DiagramState;
+  public edgeId: string;
+  public oldData: Partial<EdgeData> = {};
+  public newData: Partial<EdgeData>;
+
+  constructor(
+    state: DiagramState,
+    edgeId: string,
+    newData: Partial<EdgeData>,
+  ) {
+    super();
+    this.state = state;
+    this.edgeId = edgeId;
+    this.newData = newData;
+    this.oldData = { ...state.getEdge(edgeId) }; // capture pre-mutation
+  }
+  execute(batch: boolean = false) {
+    this.state.updateEdge(this.edgeId, this.newData, batch);
+  }
+  undo(batch: boolean = false) {
+    this.state.updateEdge(this.edgeId, this.oldData, batch);
   }
 }
 

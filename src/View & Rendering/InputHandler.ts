@@ -12,6 +12,7 @@ import {
   RemoveEdgeCmd,
   RemoveNodeCmd,
   UpdateNodeCmd,
+  UpdateEdgeCmd,
 } from "../Core Domain Models";
 import { DiagramState, GraphUtils, HistoryManager } from "../Core Managers";
 import type { KnownNodeType } from "../../types";
@@ -46,6 +47,8 @@ export class InputHandler {
   public dragType: KnownNodeType | "vhost" | null = null;
   public didMove = false;
   public dragGhost: HTMLDivElement | null = null;
+  public _focusThrottleTimer!: number | null;
+  public _focusThrottlePending!: string | null;
 
   constructor(
     public state: DiagramState,
@@ -180,6 +183,7 @@ export class InputHandler {
   }
   // represents the start of a drag on a node, edge, or empty canvas. handles selection logic and initiates drag state
   onNodeDown(e: PointerEvent, id: string) {
+    this.clearActiveInteractions();
     // console.log("onNodeDown", id, e.pointerType, e.button);
     // ignore right click for mouse, but allow all touches (including stylus pen right click)
     if (e.button !== 0) return;
@@ -192,12 +196,12 @@ export class InputHandler {
       e.stopPropagation();
       this.dragMoved = false;
       this.dragId = id;
-      const node = this.state.getNode(id);
-      if (node)
-        node.dragOffset = {
-          x: (e.clientX - this.viewport.panX) / this.viewport.scale - node.x,
-          y: (e.clientY - this.viewport.panY) / this.viewport.scale - node.y,
-        };
+      // const node = this.state.getNode(id);
+      // if (node)
+      //   node.dragOffset = {
+      //     x: (e.clientX - this.viewport.panX) / this.viewport.scale - node.x,
+      //     y: (e.clientY - this.viewport.panY) / this.viewport.scale - node.y,
+      //   };
       return;
     }
 
@@ -278,7 +282,7 @@ export class InputHandler {
     // console.log("startRotate", id, e.pointerType, e.button);
     e.stopPropagation();
     e.preventDefault();
-    // this.clearActiveInteractions();
+    this.clearActiveInteractions();
     const n = this.state.getNode(id);
     if (!n) return;
     const el = document.getElementById(id);
@@ -298,6 +302,7 @@ export class InputHandler {
   }
   onCanvasDown(e: PointerEvent) {
     console.log("onCanvasDown", e.pointerType, e.button);
+    this.clearActiveInteractions(); // <-- Added to clear previous states
     this.renderer.clearHoverState();
     // middle click or left click + alt or when pan tool is active
     if (
@@ -400,12 +405,11 @@ export class InputHandler {
     if (this.pathDragState) {
       this.dragMoved = true;
       e.preventDefault();
-      if (
-        Math.hypot(
-          e.clientX - this.pathDragState.startX,
-          e.clientY - this.pathDragState.startY,
-        ) > 4
-      ) {
+      const dist = Math.hypot(
+        e.clientX - (this.pathDragState.startX ?? e.clientX),
+        e.clientY - (this.pathDragState.startY ?? e.clientY),
+      );
+      if (dist > 4 || this.pathDragState.spawned) {
         const r = (
           document.getElementById("canvas") as HTMLElement
         ).getBoundingClientRect();
@@ -522,10 +526,20 @@ export class InputHandler {
 
     // represents the end of dragging a control point of an edge. if it was moved enough to count as a drag, save the new position. if it was newly created for this drag and not moved enough to count as a drag, remove it
     if (this.pathDragState) {
-      if (!this.pathDragState.spawned)
+      if (!this.pathDragState.spawned) {
         this.history.execute(
-          new RemoveEdgeCmd(this.state, this.pathDragState.edgeId)
+          new RemoveEdgeCmd(this.state, this.pathDragState.edgeId),
         );
+      } else {
+        const edge = this.state
+          .getEdges()
+          .find((e) => e.id === this.pathDragState.edgeId);
+        if (edge) {
+          this.history.execute(
+            new UpdateEdgeCmd(this.state, edge.id, { cps: edge.cps }),
+          );
+        }
+      }
       this.pathDragState = null;
       return;
     }
@@ -643,10 +657,6 @@ export class InputHandler {
           const n = this.state.getNode(id);
           if (n) {
             delete (n as any).dragOffset;
-            // Record final position in history. oldData was already captured
-            // before drag started (in onNodeDown via UpdateNodeCmd constructor),
-            // but since we mutated directly, we need to provide pre-drag coords.
-            // Store them in onNodeDown instead:
             const preX = (n as any)._preDragX ?? n.x;
             const preY = (n as any)._preDragY ?? n.y;
             const cmd = new UpdateNodeCmd(this.state, id, { x: n.x, y: n.y });
@@ -654,7 +664,52 @@ export class InputHandler {
             delete (n as any)._preDragX;
             delete (n as any)._preDragY;
             cmds.push(cmd);
-            this.vhostManager.reassignNode(n);
+            // Collect vhost reassign cmds into the same batch instead of separate history entries
+            const center = { x: n.x + n.w / 2, y: n.y + n.h / 2 };
+            const vhosts = this.state
+              .getNodes()
+              .filter((v: any) => v.type === "vhost");
+            let newVhostId: string | null = null;
+            for (const v of vhosts) {
+              if (
+                center.x >= v.x &&
+                center.x <= v.x + v.w &&
+                center.y >= v.y &&
+                center.y <= v.y + v.h
+              ) {
+                newVhostId = v.id as string;
+                break;
+              }
+            }
+            if (!newVhostId && vhosts.length > 0) {
+              let minD = Infinity;
+              for (const v of vhosts) {
+                const d = Math.hypot(
+                  center.x - (v.x + v.w / 2),
+                  center.y - (v.y + v.h / 2),
+                );
+                if (d < minD) {
+                  minD = d;
+                  newVhostId = v.id as string;
+                }
+              }
+            }
+            if (newVhostId && newVhostId !== n.vhostId) {
+              // Sever cross-vhost edges
+              this.state.getEdges().forEach((edge: any) => {
+                const other =
+                  edge.src === id
+                    ? this.state.getNode(edge.tgt)
+                    : edge.tgt === id
+                      ? this.state.getNode(edge.src)
+                      : null;
+                if (other && other.vhostId !== newVhostId)
+                  cmds.push(new RemoveEdgeCmd(this.state, edge.id));
+              });
+              cmds.push(
+                new UpdateNodeCmd(this.state, id, { vhostId: newVhostId }),
+              );
+            }
           }
         });
         if (cmds.length > 0)
@@ -754,7 +809,7 @@ export class InputHandler {
       this.selection
         .getSelected()
         .forEach((id) =>
-          cmds.push(new RemoveNodeCmd(this.state, id, this.history))
+          cmds.push(new RemoveNodeCmd(this.state, id, this.history)),
         );
       this.history.execute(new BatchCmd(cmds, this.state));
       this.selection.clear();
@@ -784,6 +839,7 @@ export class InputHandler {
     ) {
       e.preventDefault();
       if (!this.arrowKeys[e.key]) {
+        this.renderer.clearHoverState();
         this.arrowKeys[e.key] = true;
         this.startMovement();
       }
@@ -829,6 +885,170 @@ export class InputHandler {
         this.stopMovement();
     }
   }
+
+  focusNode(id: string) {
+    // Throttle: if called rapidly, only execute the last call after 80ms
+    this._focusThrottlePending = id;
+    if (this._focusThrottleTimer) return;
+    this._focusThrottleTimer = setTimeout(() => {
+      this._focusThrottleTimer = null;
+      const fid = this._focusThrottlePending;
+      this._focusThrottlePending = null;
+      fid && this._focusNodeImmediate(fid);
+    }, 80);
+  }
+  _focusNodeImmediate(id: string) {
+    // Move the 'focused' ring to the new node
+    if (this.selection.keyboardNavId) {
+      const prevEl = document.getElementById(this.selection.keyboardNavId);
+      if (prevEl) prevEl.classList.remove("focused");
+    }
+
+    this.selection.keyboardNavId = id;
+    this.renderer.hoveredId = null;
+
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add("focused");
+
+    if (this.ctrlHeld && this.selection.lockedPathId) {
+      // Ctrl is held: path is LOCKED to lockedPathId.
+      // Only move the focused ring; keep existing dimming intact.
+      // Re-highlight using the locked anchor so dimming doesn't reset.
+      const connected = GraphUtils.getSmartConnected(
+        this.state,
+        this.selection.lockedPathId,
+      );
+      this.viewport.worldEl.classList.add("hover-active");
+      this.state.getNodes().forEach((n) => {
+        const nel = document.getElementById(n.id);
+        if (!nel) return;
+        if (connected.has(n.id)) {
+          nel.classList.remove("dimmed");
+          nel.classList.add("highlighted");
+        } else {
+          nel.classList.add("dimmed");
+          nel.classList.remove("highlighted");
+        }
+      });
+      this.viewport.svgEl
+        .querySelectorAll<HTMLElement>(".edge-path")
+        .forEach((p) => {
+          const e = this.state.getEdges().find((x) => x.id === p.dataset.eid);
+          if (!e) return;
+          const rel = connected.has(e.src) && connected.has(e.tgt);
+          p.classList.toggle("edge-dimmed", !rel);
+          p.classList.toggle("edge-highlighted", rel);
+        });
+    } else {
+      // Normal (no Ctrl): clear old state and compute fresh highlight
+      this.state.getNodes().forEach((n) => {
+        const nel = document.getElementById(n.id);
+        if (nel) nel.classList.remove("dimmed", "highlighted");
+      });
+      this.viewport.svgEl
+        .querySelectorAll<HTMLElement>(".edge-path")
+        .forEach((p) => {
+          p.classList.remove("edge-dimmed", "edge-highlighted");
+          p.style.opacity = "";
+        });
+      this.viewport.worldEl.classList.add("hover-active");
+      const connected = GraphUtils.getSmartConnected(this.state, id);
+      this.state.getNodes().forEach((n) => {
+        const nel = document.getElementById(n.id);
+        if (!nel) return;
+        if (connected.has(n.id)) {
+          nel.classList.remove("dimmed");
+          nel.classList.add("highlighted");
+        } else {
+          nel.classList.add("dimmed");
+          nel.classList.remove("highlighted");
+        }
+      });
+      this.viewport.svgEl
+        .querySelectorAll<HTMLElement>(".edge-path")
+        .forEach((p) => {
+          const e = this.state.getEdges().find((x) => x.id === p.dataset.eid);
+          if (!e) return;
+          const rel = connected.has(e.src) && connected.has(e.tgt);
+          p.classList.toggle("edge-dimmed", !rel);
+          p.classList.toggle("edge-highlighted", rel);
+        });
+    }
+  }
+
+  findNearestNodeInDirection(currentId: string, direction: string) {
+    const current = this.state.getNodes().find((n) => n.id === currentId);
+    if (!current) return null;
+
+    const cx = current.x + current.w / 2;
+    const cy = current.y + current.h / 2;
+
+    let candidates = this.state.getNodes().filter((n) => n.id !== currentId);
+    const tolerance = 60;
+
+    if (direction === "up" || direction === "down") {
+      let verticalCandidates = candidates.filter(
+        (n) => Math.abs(n.x + n.w / 2 - cx) < tolerance,
+      );
+      if (verticalCandidates.length === 0) verticalCandidates = candidates;
+
+      if (direction === "up") {
+        verticalCandidates = verticalCandidates.filter(
+          (n) => n.y + n.h / 2 < cy,
+        );
+        verticalCandidates.sort((a, b) => b.y + b.h / 2 - (a.y + a.h / 2));
+      } else {
+        verticalCandidates = verticalCandidates.filter(
+          (n) => n.y + n.h / 2 > cy,
+        );
+        verticalCandidates.sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
+      }
+
+      if (verticalCandidates.length > 0) return verticalCandidates[0];
+
+      let loopCandidates = candidates.filter(
+        (n) => Math.abs(n.x + n.w / 2 - cx) < tolerance,
+      );
+      if (loopCandidates.length === 0) loopCandidates = candidates;
+      if (direction === "up") {
+        loopCandidates.sort((a, b) => b.y + b.h / 2 - (a.y + a.h / 2));
+      } else {
+        loopCandidates.sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
+      }
+      return loopCandidates[0];
+    } else {
+      let horizontalCandidates = candidates.filter(
+        (n) => Math.abs(n.y + n.h / 2 - cy) < tolerance,
+      );
+      if (horizontalCandidates.length === 0) horizontalCandidates = candidates;
+
+      if (direction === "left") {
+        horizontalCandidates = horizontalCandidates.filter(
+          (n) => n.x + n.w / 2 < cx,
+        );
+        horizontalCandidates.sort((a, b) => b.x + b.w / 2 - (a.x + a.w / 2));
+      } else {
+        horizontalCandidates = horizontalCandidates.filter(
+          (n) => n.x + n.w / 2 > cx,
+        );
+        horizontalCandidates.sort((a, b) => a.x + a.w / 2 - (b.x + b.w / 2));
+      }
+
+      if (horizontalCandidates.length > 0) return horizontalCandidates[0];
+
+      let loopCandidates = candidates.filter(
+        (n) => Math.abs(n.y + n.h / 2 - cy) < tolerance,
+      );
+      if (loopCandidates.length === 0) loopCandidates = candidates;
+      if (direction === "left") {
+        loopCandidates.sort((a, b) => b.x + b.w / 2 - (a.x + a.w / 2));
+      } else {
+        loopCandidates.sort((a, b) => a.x + a.w / 2 - (b.x + b.w / 2));
+      }
+      return loopCandidates[0];
+    }
+  }
   startMovement() {
     this.performMovementStep();
     if (this.selection.getSelected().length > 0) {
@@ -856,11 +1076,24 @@ export class InputHandler {
   }
   stopMovement() {
     this.clearNavTimers();
+    // this.renderer.clearHoverState();
     if (this.moveRafId) {
       cancelAnimationFrame(this.moveRafId);
       this.moveRafId = null;
     }
-    this.arrowMoved = false;
+    if (this.arrowMoved) {
+      console.log("Arrow moved, saving positions to history");
+      const cmds: Command[] = [];
+      this.selection.getSelected().forEach((id) => {
+        const n = this.state.getNode(id);
+        // Use current x/y as new data; old data captured in cmd constructor
+        cmds.push(new UpdateNodeCmd(this.state, id, { x: n.x, y: n.y }));
+      });
+      if (cmds.length > 0) {
+        this.history.execute(new BatchCmd(cmds, this.state));
+      }
+      this.arrowMoved = false;
+    }
   }
   clearNavTimers() {
     if (this.navRepeatTimeout) {
@@ -883,20 +1116,15 @@ export class InputHandler {
     if (dx === 0 && dy === 0) return;
     if (this.selection.getSelected().length > 0) {
       this.arrowMoved = true;
-      const cmds: Command[] = [];
       this.selection.getSelected().forEach((id) => {
         const n = this.state.getNode(id);
-        if (n)
-          cmds.push(
-            new UpdateNodeCmd(
-              this.state,
-              id,
-              // { x: n.x, y: n.y },
-              { x: n.x + dx, y: n.y + dy },
-            ),
-          );
+        if (n) {
+          n.x += dx;
+          n.y += dy;
+          this.renderer.posNode(n); // direct DOM update, no event
+          this.renderer.renderEdges(); // update edges connected to this node
+        }
       });
-      if (cmds.length > 0) this.history.execute(new BatchCmd(cmds, this.state));
     } else {
       let dir: string | null = null;
       if (dx !== 0 && dy !== 0)
@@ -923,8 +1151,9 @@ export class InputHandler {
             best = n;
         }
         this.selection.keyboardNavId = best.id as string;
-        const el = document.getElementById(this.selection.keyboardNavId);
-        if (el) el.classList.add("focused");
+        this.focusNode(best.id as string);
+        // const el = document.getElementById(this.selection.keyboardNavId);
+        // if (el) el.classList.add("focused");
       }
       if (this.selection.keyboardNavId) {
         if (this.ctrlHeld) {
@@ -961,52 +1190,22 @@ export class InputHandler {
             }
           });
           if (best) {
-            const prevEl = document.getElementById(
-              this.selection.keyboardNavId,
-            );
-            if (prevEl) prevEl.classList.remove("focused");
-            this.selection.keyboardNavId = best.id;
-            const el = document.getElementById(best.id);
-            if (el) el.classList.add("focused");
+            this.focusNode(best.id);
+            // const prevEl = document.getElementById(
+            //   this.selection.keyboardNavId,
+            // );
+            // if (prevEl) prevEl.classList.remove("focused");
+            // this.selection.keyboardNavId = best.id;
+            // const el = document.getElementById(best.id);
+            // if (el) el.classList.add("focused");
           }
         } else {
-          const current = this.state.getNode(this.selection.keyboardNavId)!;
-          const cx = current.x + current.w / 2,
-            cy = current.y + current.h / 2;
-          const candidates = this.state
-            .getNodes()
-            .filter((n: any) => n.id !== this.selection.keyboardNavId);
-          let verticalCandidates = candidates.filter(
-            (n: any) => Math.abs(n.x + n.w / 2 - cx) < 60,
+          const newNode = this.findNearestNodeInDirection(
+            this.selection.keyboardNavId,
+            dir,
           );
-          if (verticalCandidates.length === 0) verticalCandidates = candidates;
-          if (dir === "up") {
-            verticalCandidates = verticalCandidates
-              .filter((n: any) => n.y + n.h / 2 < cy)
-              .sort((a: any, b: any) => b.y + b.h / 2 - (a.y + a.h / 2));
-          } else if (dir === "down") {
-            verticalCandidates = verticalCandidates
-              .filter((n: any) => n.y + n.h / 2 > cy)
-              .sort((a: any, b: any) => a.y + a.h / 2 - (b.y + b.h / 2));
-          } else if (dir === "left") {
-            verticalCandidates = verticalCandidates
-              .filter((n: any) => n.x + n.w / 2 < cx)
-              .sort((a: any, b: any) => b.x + b.w / 2 - (a.x + a.w / 2));
-          } else {
-            verticalCandidates = verticalCandidates
-              .filter((n: any) => n.x + n.w / 2 > cx)
-              .sort((a: any, b: any) => a.x + a.w / 2 - (b.x + b.w / 2));
-          }
-          if (verticalCandidates.length > 0) {
-            const prevEl = document.getElementById(
-              this.selection.keyboardNavId,
-            );
-            if (prevEl) prevEl.classList.remove("focused");
-            this.selection.keyboardNavId = verticalCandidates[0].id;
-            const el = document.getElementById(
-              this.selection.keyboardNavId ?? "",
-            );
-            if (el) el.classList.add("focused");
+          if (newNode && newNode.id !== this.selection.keyboardNavId) {
+            this.focusNode(newNode.id);
           }
         }
       }

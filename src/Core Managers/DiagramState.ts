@@ -1,5 +1,5 @@
 import { EventEmitter } from "../Core Domain Models/Observer Pattern";
-import type { CommonNodeModel, DiagramData, NodeData } from "../../types";
+import type { CommonNodeModel, DiagramData, EdgeData, NodeData } from "../../types";
 import { EdgeModel, NodeFactory } from "../Core Domain Models/Nodes";
 
 export class DiagramState extends EventEmitter {
@@ -63,6 +63,16 @@ export class DiagramState extends EventEmitter {
   }
   getEdges(): EdgeModel[] {
     return Array.from(this.edges.values());
+  }
+  updateEdge(id: string, data: Partial<EdgeData>, bulk: boolean = false) {
+    const edge = this.edges.get(id)!;
+    if (edge) {
+      const oldData = { ...edge };
+      Object.assign(edge, data);
+      if (!bulk) {
+        this.emit("change", { type: "updateEdge", edge, oldData });
+      }
+    }
   }
   clear() {
     this.nodes.clear();
